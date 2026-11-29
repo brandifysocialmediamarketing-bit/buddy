@@ -854,6 +854,9 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newPost)
       }).catch(() => {});
+      if (window.BuddySentinel && window.BuddySentinel.triggerBackup) {
+        window.BuddySentinel.triggerBackup('post_created');
+      }
     } catch (e) {}
 
     document.getElementById('insta-create-post-overlay').classList.add('hidden');
