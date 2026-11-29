@@ -523,13 +523,15 @@ const ChatManager = (() => {
               }
 
               if (!conv.messages.some(existing => existing.id === m.id)) {
+                const parsed = _parseMessageBody(m.body);
                 conv.messages.push({
                   id: m.id,
                   from: m.sender_id === currentUser.id ? 'me' : 'them',
                   type: m.type || 'text',
-                  body: m.body || '',
+                  body: parsed.body,
                   media: m.media_url,
                   duration: m.duration,
+                  replyTo: parsed.replyTo || undefined,
                   time: new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                   seen: true,
                   reactions: []
@@ -546,6 +548,9 @@ const ChatManager = (() => {
           }
         }
       }
+
+      // Live update peer online status in header
+      _updateHeaderActiveStatus();
     }, 2500);
   }
 
