@@ -85,62 +85,95 @@
   }
 
   // ── Helper: Get Posts for User ──
-  function _getPosts(userId) {
+  function _getPosts(userId, username) {
     try {
       const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
-      return allPosts.filter(p => p.user_id === userId);
+      const me = _getCurrentUser();
+      const cleanTargetUname = (username || '').replace(/^@/, '').toLowerCase();
+      const cleanMeUname = (me.username || '').replace(/^@/, '').toLowerCase();
+      const isMe = Boolean((userId && userId === me.id) || (cleanTargetUname && cleanTargetUname === cleanMeUname));
+
+      return allPosts.filter(p => {
+        const postUname = (p.user_username || '').replace(/^@/, '').toLowerCase();
+        if (userId && p.user_id === userId) return true;
+        if (cleanTargetUname && postUname === cleanTargetUname) return true;
+        if (isMe && (!p.user_id || p.user_id === 'current_user' || p.user_id === me.id)) return true;
+        return false;
+      });
     } catch (e) {
       return [];
     }
   }
 
-  // ── Sync Posts with Server in Background ──
-  async function _syncUserPosts(userId) {
-    if (!userId) return;
+  // ── Helper: Clean & Normalize User Key ──
+  function _normalizeUserKey(u) {
+    if (!u) return '';
+    if (typeof u === 'string') return u.replace(/^@/, '').toLowerCase().trim();
+    const uname = (u.username || '').replace(/^@/, '').toLowerCase().trim();
+    return uname || String(u.id || '').toLowerCase().trim();
+  }
+
+  // ── Instagram Social Graph: Followers & Following System ──
+  const STORAGE_KEY_SOCIAL_GRAPH = 'buddy_user_social_graph_v2';
+  function _getSocialGraph() {
     try {
-      const res = await fetch('/api/posts?userId=' + encodeURIComponent(userId));
-      const data = await res.json();
-      if (data && data.success && Array.isArray(data.posts)) {
-        const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
-        const existingIds = new Set(allPosts.map(p => p.id));
-        let changed = false;
-
-        data.posts.forEach(p => {
-          if (!existingIds.has(p.id)) {
-            allPosts.push(p);
-            changed = true;
-          }
-        });
-
-        if (changed) {
-          localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
-          const me = _getCurrentUser();
-          const target = currentViewedUserData || (currentViewedUserId === me.id ? me : { id: currentViewedUserId });
-          _renderContentGrid(target, false);
+      const raw = localStorage.getItem(STORAGE_KEY_SOCIAL_GRAPH);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          parsed.followers = parsed.followers || {};
+          parsed.following = parsed.following || {};
+          return parsed;
         }
       }
     } catch (e) {}
+    return { followers: {}, following: {} };
   }
 
-  // ── Follow state check ──
-  function _isFollowing(targetUserId) {
+  function _saveSocialGraph(graph) {
     try {
-      const follows = JSON.parse(localStorage.getItem(STORAGE_KEY_FOLLOWS) || '{}');
-      return Boolean(follows[targetUserId]);
-    } catch (e) {
-      return false;
-    }
+      localStorage.setItem(STORAGE_KEY_SOCIAL_GRAPH, JSON.stringify(graph));
+    } catch (e) {}
   }
 
-  function _setFollowing(targetUserId, status) {
+  function _getFollowers(user) {
+    const key = _normalizeUserKey(user);
+    const graph = _getSocialGraph();
+    let list = graph.followers[key];
+    if (list && Array.isArray(list)) return list;
+    if (user && Array.isArray(user.followers)) return user.followers;
+    return [];
+  }
+
+  function _getFollowing(user) {
+    const key = _normalizeUserKey(user);
+    const graph = _getSocialGraph();
+    let list = graph.following[key];
+    if (list && Array.isArray(list)) return list;
+    if (user && Array.isArray(user.following)) return user.following;
+    return [];
+  }
+
+  function _isFollowing(me, targetUser) {
+    const meKey = _normalizeUserKey(me);
+    const targetKey = _normalizeUserKey(targetUser);
+    if (!meKey || !targetKey || meKey === targetKey) return false;
+    const following = _getFollowing(me);
+    return following.some(u => _normalizeUserKey(u) === targetKey);
+  }
+
+  // Sync social graph with server in background
+  async function _syncUserSocial(userKey) {
+    if (!userKey) return;
     try {
-      const follows = JSON.parse(localStorage.getItem(STORAGE_KEY_FOLLOWS) || '{}');
-      if (status) {
-        follows[targetUserId] = status; // 'following' or 'requested'
-      } else {
-        delete follows[targetUserId];
+      const res = await fetch('/api/users/social?user=' + encodeURIComponent(userKey));
+      const data = await res.json();
+      if (data && data.success) {
+        const graph = _getSocialGraph();
+        graph.followers[userKey] = data.followers || [];
+        graph.following[userKey] = data.following || [];
+        _saveSocialGraph(graph);
       }
-      localStorage.setItem(STORAGE_KEY_FOLLOWS, JSON.stringify(follows));
     } catch (e) {}
   }
 
