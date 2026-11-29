@@ -15979,3 +15979,238 @@ body {
   border-radius: 12px !important;
   cursor: pointer !important;
 }
+
+/* ========================================================
+   INSTAGRAM FOLLOWERS / FOLLOWING SOCIAL LIST MODAL
+   ======================================================== */
+.insta-social-list-sheet {
+  width: 100% !important;
+  max-width: 440px !important;
+  height: 82vh !important;
+  height: 82dvh !important;
+  background: #121212 !important;
+  border-radius: 24px 24px 0 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.85) !important;
+  animation: slideUpSocialModal 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+@keyframes slideUpSocialModal {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.isl-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 14px 16px 10px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #18181b !important;
+}
+
+.isl-title {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: #fff !important;
+}
+
+.isl-close-btn {
+  background: none !important;
+  border: none !important;
+  color: #fff !important;
+  cursor: pointer !important;
+  padding: 4px !important;
+  display: flex !important;
+  align-items: center !important;
+  border-radius: 50% !important;
+}
+
+.isl-close-btn:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+
+.isl-tabs-row {
+  display: flex !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #18181b !important;
+}
+
+.isl-tab {
+  flex: 1 !important;
+  padding: 12px 10px !important;
+  text-align: center !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #8E8E93 !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  cursor: pointer !important;
+  transition: all 0.2s !important;
+}
+
+.isl-tab.active {
+  color: #fff !important;
+  border-bottom-color: #0095F6 !important;
+}
+
+.isl-search-wrap {
+  padding: 10px 16px !important;
+  background: #121212 !important;
+}
+
+.isl-search-input {
+  width: 100% !important;
+  padding: 8px 12px 8px 34px !important;
+  background: rgba(255, 255, 255, 0.08) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238E8E93' stroke-width='2.5'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E") no-repeat 10px center !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 10px !important;
+  color: #fff !important;
+  font-size: 14px !important;
+  outline: none !important;
+}
+
+.isl-search-input:focus {
+  border-color: #0095F6 !important;
+}
+
+.isl-list-body {
+  flex: 1 !important;
+  overflow-y: auto !important;
+  padding: 6px 16px 20px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  background: #121212 !important;
+}
+
+.isl-user-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding: 6px 0 !important;
+}
+
+.isl-user-left {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  flex: 1 !important;
+  min-width: 0 !important;
+  cursor: pointer !important;
+}
+
+.isl-avatar {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #fff !important;
+  font-weight: 700 !important;
+  font-size: 16px !important;
+  flex-shrink: 0 !important;
+  overflow: hidden !important;
+}
+
+.isl-avatar img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.isl-user-info {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+}
+
+.isl-uname {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: #fff !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.isl-fullname {
+  font-size: 12.5px !important;
+  color: #8E8E93 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.isl-btn-action {
+  padding: 6px 16px !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  border: none !important;
+  transition: all 0.15s !important;
+  flex-shrink: 0 !important;
+}
+
+.isl-btn-follow {
+  background: #0095F6 !important;
+  color: #fff !important;
+}
+
+.isl-btn-follow:hover {
+  background: #1877F2 !important;
+}
+
+.isl-btn-following {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #fff !important;
+}
+
+.isl-btn-following:hover {
+  background: rgba(239, 68, 68, 0.2) !important;
+  color: #ef4444 !important;
+}
+
+.isl-btn-remove {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #fff !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+}
+
+.isl-btn-remove:hover {
+  background: rgba(239, 68, 68, 0.2) !important;
+  border-color: #ef4444 !important;
+  color: #ef4444 !important;
+}
+
+.isl-empty-box {
+  padding: 40px 20px !important;
+  text-align: center !important;
+  color: #8E8E93 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.isl-empty-icon {
+  font-size: 36px !important;
+}
+
+/* Stat Box Hover feedback */
+.iph-stat-box:hover .iph-stat-num {
+  color: #0095F6 !important;
+}
+.iph-stat-box:active {
+  transform: scale(0.96) !important;
+}
