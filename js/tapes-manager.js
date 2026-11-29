@@ -1293,22 +1293,23 @@ const TapesManager = (() => {
         client
           .from('tapes')
           .insert([{
-          user_id: me.id,
-          user_name: me.name || 'You',
-          user_username: me.username || '@you',
-          user_avatar: me.avatar || '',
-          user_color: me.color || '#f43f5e',
-          is_verified: !!me.is_verified,
-          video_url: videoUrl,
-          caption: caption,
-          music_title: music,
-          tags: activeTags,
-          likes_count: 1,
-          comments_count: 0,
-          comments: []
-        }])
-        .then(() => { })
-        .catch(() => { });
+            user_id: me.id,
+            user_name: me.name || 'You',
+            user_username: me.username || '@you',
+            user_avatar: me.avatar || '',
+            user_color: me.color || '#f43f5e',
+            is_verified: !!me.is_verified,
+            video_url: videoUrl,
+            caption: caption,
+            music_title: music,
+            tags: activeTags,
+            likes_count: 1,
+            comments_count: 0,
+            comments: []
+          }])
+          .then(() => { })
+          .catch(() => { });
+      }
     }
   }
 
