@@ -105,6 +105,17 @@ const BUILD_TIMESTAMP = Date.now();
 // Live Reload Clients
 let sseClients = [];
 
+// Live User Presence Map (key -> { lastSeen, userId, username })
+const LIVE_ONLINE_USERS = new Map();
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, val] of LIVE_ONLINE_USERS.entries()) {
+    if (now - val.lastSeen > 35000) {
+      LIVE_ONLINE_USERS.delete(key);
+    }
+  }
+}, 10000);
+
 // Watch directory for automatic live reload & cloud git sync (Local development only)
 let reloadTimer = null;
 let gitSyncTimer = null;
