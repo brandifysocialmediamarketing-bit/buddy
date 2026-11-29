@@ -1337,20 +1337,20 @@
   <script src="js/theme.js?v=225"></script>
   <script src="js/wallpaper.js?v=225"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/supabase-config.js?v=227"></script>
-  <script src="js/webrtc-call.js?v=227"></script>
-  <script src="js/chat.js?v=227"></script>
-  <script src="js/auth.js?v=227"></script>
-  <script src="js/app.js?v=227"></script>
-  <script src="js/dont-block-me-game.js?v=227"></script>
-  <script src="js/truth-or-dare-data.js?v=227"></script>
-  <script src="js/truth-or-dare-game.js?v=227"></script>
-  <script src="js/stories-manager.js?v=227"></script>
-  <script src="js/tapes-manager.js?v=227"></script>
-  <script src="js/verified-badge-manager.js?v=227"></script>
-  <script src="js/radar-manager.js?v=227"></script>
-  <script src="js/activity-manager.js?v=227"></script>
-  <script src="js/profile-manager.js?v=227"></script>
+  <script src="js/supabase-config.js?v=228"></script>
+  <script src="js/webrtc-call.js?v=228"></script>
+  <script src="js/chat.js?v=228"></script>
+  <script src="js/auth.js?v=228"></script>
+  <script src="js/app.js?v=228"></script>
+  <script src="js/dont-block-me-game.js?v=228"></script>
+  <script src="js/truth-or-dare-data.js?v=228"></script>
+  <script src="js/truth-or-dare-game.js?v=228"></script>
+  <script src="js/stories-manager.js?v=228"></script>
+  <script src="js/tapes-manager.js?v=228"></script>
+  <script src="js/verified-badge-manager.js?v=228"></script>
+  <script src="js/radar-manager.js?v=228"></script>
+  <script src="js/activity-manager.js?v=228"></script>
+  <script src="js/profile-manager.js?v=228"></script>
   <!-- Live Auto-Reload & Cloud Auto-Updater -->
   <script>
     (function () {
@@ -1381,21 +1381,30 @@
       }
 
       // 2. Production Live Cloud Auto-Updater (Detects new git deployments on mobile & web)
-      var currentVersion = 'v227';
+      var currentVersion = null;
       function checkLiveDeploy() {
         try {
           fetch('/api/version?t=' + Date.now(), { cache: 'no-store' })
             .then(function (res) { return res.ok ? res.json() : null; })
             .then(function (data) {
-              if (data && data.version && data.version !== currentVersion) {
-                var toast = document.getElementById('toast');
-                if (toast) {
-                  toast.textContent = '✨ App updated! Refreshing...';
-                  toast.classList.remove('hidden');
+              if (data && data.version) {
+                // Initialize on first successful check
+                if (!currentVersion) {
+                  currentVersion = data.version;
+                  return;
                 }
-                setTimeout(function () {
-                  location.reload(true);
-                }, 1000);
+                // Only reload if version genuinely changes AFTER initial load
+                if (data.version !== currentVersion) {
+                  currentVersion = data.version;
+                  var toast = document.getElementById('toast');
+                  if (toast) {
+                    toast.textContent = '✨ App updated! Refreshing...';
+                    toast.classList.remove('hidden');
+                  }
+                  setTimeout(function () {
+                    location.reload(true);
+                  }, 1200);
+                }
               }
             })
             .catch(function () { });
@@ -1422,6 +1431,7 @@
     const cardDbm = document.getElementById('card-game-dont-block-me');
 
     function switchToChatsTab() {
+      try { localStorage.setItem('buddy_active_nav_tab', 'chats'); } catch (e) { }
       if (tabChatsBtn) tabChatsBtn.classList.add('active');
       if (tabTapesBtn) tabTapesBtn.classList.remove('active');
       if (tabRadarBtn) tabRadarBtn.classList.remove('active');
@@ -1436,6 +1446,9 @@
     }
 
     function switchToTapesTab() {
+      try { localStorage.setItem('buddy_active_nav_tab', 'tapes'); } catch (e) { }
+      document.body.classList.remove('chat-open');
+      document.getElementById('app-screen')?.classList.remove('chat-open');
       if (tabTapesBtn) tabTapesBtn.classList.add('active');
       if (tabChatsBtn) tabChatsBtn.classList.remove('active');
       if (tabRadarBtn) tabRadarBtn.classList.remove('active');
@@ -1453,6 +1466,9 @@
     }
 
     function switchToRadarTab() {
+      try { localStorage.setItem('buddy_active_nav_tab', 'radar'); } catch (e) { }
+      document.body.classList.remove('chat-open');
+      document.getElementById('app-screen')?.classList.remove('chat-open');
       if (tabRadarBtn) tabRadarBtn.classList.add('active');
       if (tabChatsBtn) tabChatsBtn.classList.remove('active');
       if (tabTapesBtn) tabTapesBtn.classList.remove('active');
@@ -1470,6 +1486,9 @@
     }
 
     function switchToGamesTab() {
+      try { localStorage.setItem('buddy_active_nav_tab', 'games'); } catch (e) { }
+      document.body.classList.remove('chat-open');
+      document.getElementById('app-screen')?.classList.remove('chat-open');
       if (tabGamesBtn) tabGamesBtn.classList.add('active');
       if (tabChatsBtn) tabChatsBtn.classList.remove('active');
       if (tabTapesBtn) tabTapesBtn.classList.remove('active');
@@ -1483,10 +1502,28 @@
       if (gamesHub) gamesHub.classList.remove('hidden');
     }
 
+    // Expose tab switchers globally
+    window.switchToChatsTab = switchToChatsTab;
+    window.switchToTapesTab = switchToTapesTab;
+    window.switchToRadarTab = switchToRadarTab;
+    window.switchToGamesTab = switchToGamesTab;
+
     if (tabChatsBtn) tabChatsBtn.onclick = () => switchToChatsTab();
     if (tabTapesBtn) tabTapesBtn.onclick = () => switchToTapesTab();
     if (tabRadarBtn) tabRadarBtn.onclick = () => switchToRadarTab();
     if (tabGamesBtn) tabGamesBtn.onclick = () => switchToGamesTab();
+
+    // Auto-restore saved tab on load (keeps user on Tapes Feed without booting to Home)
+    try {
+      const savedTab = localStorage.getItem('buddy_active_nav_tab');
+      if (savedTab === 'tapes') {
+        switchToTapesTab();
+      } else if (savedTab === 'radar') {
+        switchToRadarTab();
+      } else if (savedTab === 'games') {
+        switchToGamesTab();
+      }
+    } catch (e) { }
 
     if (btnLaunchDbm) {
       btnLaunchDbm.onclick = (e) => {
