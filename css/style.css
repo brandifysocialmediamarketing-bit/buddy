@@ -4166,6 +4166,7 @@ body {
     opacity: 0;
     transform: translateY(-8px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -4267,10 +4268,25 @@ body {
 
 /* Flash highlight when tapping quoted message */
 @keyframes highlightMsgPulse {
-  0% { transform: scale(1); filter: brightness(1); }
-  35% { transform: scale(1.04); filter: brightness(1.4) drop-shadow(0 0 12px var(--primary-glow)); }
-  70% { transform: scale(1.02); filter: brightness(1.2); }
-  100% { transform: scale(1); filter: brightness(1); }
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+
+  35% {
+    transform: scale(1.04);
+    filter: brightness(1.4) drop-shadow(0 0 12px var(--primary-glow));
+  }
+
+  70% {
+    transform: scale(1.02);
+    filter: brightness(1.2);
+  }
+
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
 }
 
 .msg-wrap.highlight-pulse .msg-inner {
@@ -16160,8 +16176,13 @@ body.keyboard-visible .composer {
 }
 
 @keyframes slideUpSocialModal {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
 }
 
 .isl-header {
@@ -16372,6 +16393,7 @@ body.keyboard-visible .composer {
 .iph-stat-box:hover .iph-stat-num {
   color: #0095F6 !important;
 }
+
 .iph-stat-box:active {
   transform: scale(0.96) !important;
 }
