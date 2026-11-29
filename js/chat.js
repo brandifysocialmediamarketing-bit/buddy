@@ -803,7 +803,7 @@ const ChatManager = (() => {
       return;
     }
 
-    const isOnline = window.BuddySupabase && typeof window.BuddySupabase.isUserOnline === 'function' && window.BuddySupabase.isUserOnline(conv.userId);
+    const isOnline = window.BuddySupabase && typeof window.BuddySupabase.isUserOnline === 'function' && window.BuddySupabase.isUserOnline(conv.userId, conv.username, conv);
     if (isOnline) {
       st.innerHTML = '<span class="status-live-dot"></span> Active now';
     } else {
