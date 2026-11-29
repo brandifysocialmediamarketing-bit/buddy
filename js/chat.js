@@ -40,6 +40,73 @@ const ChatManager = (() => {
   };
 
   let _isInitialized = false;
+  let _replyingToMsg = null;
+
+  function _parseMessageBody(rawBody) {
+    if (!rawBody || typeof rawBody !== 'string') return { body: '', replyTo: null };
+    const match = rawBody.match(/^\[\[reply:([^:]+):([^:]+):([^\]]+)\]\]\n?([\s\S]*)$/);
+    if (match) {
+      return {
+        body: match[4] || '',
+        replyTo: {
+          id: match[1],
+          senderName: decodeURIComponent(match[2]),
+          text: decodeURIComponent(match[3])
+        }
+      };
+    }
+    return { body: rawBody, replyTo: null };
+  }
+
+  function startReply(msgId) {
+    if (!activeConvId || !msgId) return;
+    const conv = conversations.find(c => c.id === activeConvId);
+    if (!conv) return;
+    const msg = (conv.messages || []).find(m => m.id === msgId);
+    if (!msg) return;
+
+    _replyingToMsg = msg;
+    const bar = document.getElementById('reply-preview-bar');
+    const authorEl = document.getElementById('rpb-user-name');
+    const snippetEl = document.getElementById('rpb-msg-snippet');
+    const msgInp = document.getElementById('message-input');
+
+    const authorName = msg.from === 'me' ? 'Yourself' : (conv.nickname || conv.name || 'Friend');
+    let previewText = msg.body || '';
+    if (msg.type === 'voice') previewText = '🎙️ Voice note (' + (msg.duration || '0:05') + ')';
+    else if (msg.type === 'image') previewText = '📷 Photo';
+    else if (msg.type === 'video') previewText = '🎥 Video';
+
+    if (authorEl) authorEl.textContent = authorName;
+    if (snippetEl) snippetEl.textContent = previewText || 'Message';
+    if (bar) bar.classList.remove('hidden');
+
+    if (msgInp) {
+      msgInp.placeholder = `Reply to ${authorName}...`;
+      try { msgInp.focus(); } catch(e) {}
+    }
+    document.querySelectorAll('.reaction-bar').forEach(b => b.classList.add('hidden'));
+  }
+
+  function cancelReply() {
+    _replyingToMsg = null;
+    const bar = document.getElementById('reply-preview-bar');
+    if (bar) bar.classList.add('hidden');
+    const msgInp = document.getElementById('message-input');
+    if (msgInp) msgInp.placeholder = 'Message...';
+  }
+
+  function scrollToMessage(msgId) {
+    if (!msgId) return;
+    const el = document.querySelector(`.msg-wrap[data-msg-id="${msgId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('highlight-pulse');
+      void el.offsetWidth;
+      el.classList.add('highlight-pulse');
+      setTimeout(() => el.classList.remove('highlight-pulse'), 1800);
+    }
+  }
 
 
   // In-App Notification Toast (supports Instagram-style message & friend requests)
