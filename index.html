@@ -1844,6 +1844,40 @@
   <div class="modal-overlay hidden" id="insta-social-list-overlay" onclick="if(event.target===this)ProfileManager.closeSocialListModal()">
     <div class="insta-social-list-sheet" id="insta-social-list-content"></div>
   </div>
+
+  <!-- INSTAGRAM-STYLE SHARE / FORWARD MODAL -->
+  <div class="modal-overlay hidden" id="forward-overlay" onclick="if(event.target===this)ChatManager.closeForwardModal()">
+    <div class="insta-share-sheet modal-card">
+      <div class="insta-share-header">
+        <h3 class="insta-share-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+          Share
+        </h3>
+        <button type="button" class="modal-close-btn" id="close-forward-btn" onclick="ChatManager.closeForwardModal()" aria-label="Close">✕</button>
+      </div>
+
+      <div class="insta-search-box">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" id="forward-search-input" placeholder="Search accounts..." autocomplete="off" />
+      </div>
+
+      <div class="insta-quick-row" id="insta-quick-row"></div>
+      <div class="insta-divider"></div>
+
+      <div class="insta-contacts-list" id="forward-contacts-list"></div>
+
+      <div class="insta-share-footer">
+        <input type="text" class="insta-note-input" id="forward-note-input" placeholder="Write a message..." autocomplete="off" />
+        <button type="button" class="insta-done-btn" id="forward-done-btn" onclick="ChatManager.closeForwardModal()">Done</button>
+      </div>
+    </div>
+  </div>
 </body>
 
 </html>
