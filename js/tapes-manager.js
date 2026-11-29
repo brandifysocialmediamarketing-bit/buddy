@@ -1286,9 +1286,13 @@ const TapesManager = (() => {
 
     // Background push to Supabase if available
     if (window.BuddySupabase) {
-      window.BuddySupabase
-        .from('tapes')
-        .insert([{
+      const client = typeof window.BuddySupabase.from === 'function'
+        ? window.BuddySupabase
+        : (typeof window.BuddySupabase.getClient === 'function' ? window.BuddySupabase.getClient() : null);
+      if (client && typeof client.from === 'function') {
+        client
+          .from('tapes')
+          .insert([{
           user_id: me.id,
           user_name: me.name || 'You',
           user_username: me.username || '@you',
