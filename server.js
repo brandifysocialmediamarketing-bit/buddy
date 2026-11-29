@@ -1066,29 +1066,6 @@ function handleRequest(req, res) {
     return res.end(JSON.stringify({ success: true, message: 'Error log cleared' }));
   }
 
-
-  // ── REGISTERED USERS REGISTRY API (Cross-Device Search & Sync) ──
-  const USERS_REGISTRY_FILE = path.join(__dirname, 'data', 'registered-users.json');
-  function loadRegisteredUsers() {
-    try {
-      if (fs.existsSync(USERS_REGISTRY_FILE)) {
-        return JSON.parse(fs.readFileSync(USERS_REGISTRY_FILE, 'utf8') || '[]');
-      }
-    } catch (e) { }
-    return [];
-  }
-
-  function saveRegisteredUsers(users) {
-    try {
-      const dir = path.dirname(USERS_REGISTRY_FILE);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(USERS_REGISTRY_FILE, JSON.stringify(users, null, 2), 'utf8');
-      if (typeof scheduleAutoBackup === 'function') {
-        scheduleAutoBackup('user_registry_update');
-      }
-    } catch (e) { }
-  }
-
   // Search Registered Users API (GET /api/users/search?q=...)
   if (reqPath === '/api/users/search') {
     res.setHeader('Access-Control-Allow-Origin', '*');
