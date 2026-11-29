@@ -4115,6 +4115,159 @@ body {
   transform: scale(1.18);
 }
 
+/* Instagram Reply button inside reaction bar */
+.reaction-bar-btn.reply-btn {
+  border-left: 1px solid var(--border-soft);
+  margin-left: 4px;
+  padding-left: 8px;
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.reaction-bar-btn.reply-btn:hover {
+  color: #0095F6;
+  transform: scale(1.18);
+}
+
+/* ═════════════════════════════════════════════════════════════════
+   INSTAGRAM-STYLE REPLY PREVIEW BAR (Above Composer)
+   ═════════════════════════════════════════════════════════════════ */
+.reply-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  background: var(--bg-hover, rgba(255, 255, 255, 0.06));
+  border-radius: 14px;
+  border-left: 3.5px solid var(--primary, #0095F6);
+  position: relative;
+  animation: slideDownReply 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.reply-preview-bar.hidden {
+  display: none !important;
+}
+
+@keyframes slideDownReply {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rpb-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rpb-author {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--primary, #0095F6);
+}
+
+.rpb-snippet {
+  font-size: 12.5px;
+  color: var(--text-2, #ccc);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rpb-close-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-3, #888);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+
+.rpb-close-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  transform: scale(1.1);
+}
+
+/* ═════════════════════════════════════════════════════════════════
+   INSTAGRAM-STYLE QUOTED MESSAGE IN CHAT BUBBLE
+   ═════════════════════════════════════════════════════════════════ */
+.msg-quoted-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  background: rgba(0, 0, 0, 0.18);
+  border-left: 3px solid var(--primary, #0095F6);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  user-select: none;
+}
+
+.msg-wrap.sent .msg-quoted-reply {
+  background: rgba(255, 255, 255, 0.15);
+  border-left-color: rgba(255, 255, 255, 0.85);
+}
+
+.msg-quoted-reply:hover {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.msg-wrap.sent .msg-quoted-reply:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.mqr-author {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--primary, #0095F6);
+}
+
+.msg-wrap.sent .mqr-author {
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.mqr-snippet {
+  font-size: 12px;
+  color: var(--text-2, rgba(255, 255, 255, 0.85));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+
+/* Flash highlight when tapping quoted message */
+@keyframes highlightMsgPulse {
+  0% { transform: scale(1); filter: brightness(1); }
+  35% { transform: scale(1.04); filter: brightness(1.4) drop-shadow(0 0 12px var(--primary-glow)); }
+  70% { transform: scale(1.02); filter: brightness(1.2); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+.msg-wrap.highlight-pulse .msg-inner {
+  animation: highlightMsgPulse 1.2s ease forwards !important;
+}
+
 /* Voice Note Download Button */
 .voice-dl-btn {
   width: 28px !important;
