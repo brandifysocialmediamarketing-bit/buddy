@@ -16397,3 +16397,134 @@ body.keyboard-visible .composer {
 .iph-stat-box:active {
   transform: scale(0.96) !important;
 }
+
+/* ═════════════════════════════════════════════════════════════════
+   AUTHENTIC INSTAGRAM UNFOLLOW & REMOVE FOLLOWER ACTION SHEETS
+   ═════════════════════════════════════════════════════════════════ */
+.insta-unfollow-sheet {
+  background: #262626 !important;
+  border-radius: 20px !important;
+  width: 90% !important;
+  max-width: 340px !important;
+  padding: 24px 0 0 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  animation: popInSheet 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+  overflow: hidden !important;
+}
+
+[data-theme="light"] .insta-unfollow-sheet {
+  background: #FFFFFF !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2) !important;
+}
+
+@keyframes popInSheet {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.ius-avatar-wrap {
+  width: 66px !important;
+  height: 66px !important;
+  border-radius: 50% !important;
+  padding: 2.5px !important;
+  border: 2px solid rgba(255, 255, 255, 0.3) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin-bottom: 12px !important;
+}
+
+.ius-avatar {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 22px !important;
+  font-weight: 800 !important;
+  color: #FFFFFF !important;
+  overflow: hidden !important;
+}
+
+.ius-avatar img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.ius-username {
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  color: #FFFFFF !important;
+  margin-bottom: 16px !important;
+}
+
+[data-theme="light"] .ius-username {
+  color: #000000 !important;
+}
+
+.ius-title {
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  color: #FFFFFF !important;
+  margin-bottom: 6px !important;
+}
+
+[data-theme="light"] .ius-title {
+  color: #000000 !important;
+}
+
+.ius-desc {
+  font-size: 12.5px !important;
+  color: #8E8E93 !important;
+  text-align: center !important;
+  padding: 0 24px !important;
+  margin-bottom: 16px !important;
+  line-height: 1.4 !important;
+}
+
+.ius-divider {
+  width: 100% !important;
+  height: 1px !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+
+[data-theme="light"] .ius-divider {
+  background: rgba(0, 0, 0, 0.08) !important;
+}
+
+.ius-option-btn {
+  width: 100% !important;
+  padding: 14px 16px !important;
+  background: transparent !important;
+  border: none !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #FFFFFF !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease !important;
+  text-align: center !important;
+}
+
+[data-theme="light"] .ius-option-btn {
+  color: #000000 !important;
+}
+
+.ius-option-btn:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+[data-theme="light"] .ius-option-btn:hover {
+  background: rgba(0, 0, 0, 0.04) !important;
+}
+
+.ius-option-btn.danger {
+  color: #ED4956 !important;
+  font-weight: 800 !important;
+}
