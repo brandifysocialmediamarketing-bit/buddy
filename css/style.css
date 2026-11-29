@@ -6885,14 +6885,13 @@ html, body {
   body.chat-open .chat-area,
   #app-screen.chat-open .chat-area {
     position: fixed !important;
-    inset: 0 !important;
-    top: 0 !important;
+    top: var(--app-top, 0px) !important;
     left: 0 !important;
     right: 0 !important;
-    bottom: 0 !important;
+    bottom: var(--keyboard-height, 0px) !important;
     width: 100% !important;
-    height: 100% !important;
-    height: 100dvh !important;
+    height: auto !important;
+    max-height: var(--app-height, 100dvh) !important;
     display: flex !important;
     flex-direction: column !important;
     overflow: hidden !important;
