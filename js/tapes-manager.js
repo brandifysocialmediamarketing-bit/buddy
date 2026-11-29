@@ -779,12 +779,17 @@ const TapesManager = (() => {
 
     // Cloud update if Supabase
     if (window.BuddySupabase) {
-      window.BuddySupabase
-        .from('tapes')
-        .update({ comments: tape.comments, comments_count: tape.comments.length })
-        .eq('id', tapeId)
-        .then(() => { })
-        .catch(() => { });
+      const client = typeof window.BuddySupabase.from === 'function'
+        ? window.BuddySupabase
+        : (typeof window.BuddySupabase.getClient === 'function' ? window.BuddySupabase.getClient() : null);
+      if (client && typeof client.from === 'function') {
+        client
+          .from('tapes')
+          .update({ comments: tape.comments, comments_count: tape.comments.length })
+          .eq('id', tapeId)
+          .then(() => { })
+          .catch(() => { });
+      }
     }
   }
 
