@@ -99,7 +99,8 @@ function resolveImageUrl(rawUrl, callback, depth = 0) {
 }
 
 const isVercel = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
-const APP_VERSION = 'v227';
+const APP_VERSION = 'v225';
+const APP_VERSION = 'v226';
 const BUILD_TIMESTAMP = Date.now();
 
 // Live Reload Clients
@@ -1089,7 +1090,7 @@ function handleRequest(req, res) {
         const nNorm = name.replace(/[@_\-\s\.]/g, '');
         const uNorm = uname.replace(/[@_\-\s\.]/g, '');
         return name.includes(q) || uname.includes(q) || email.includes(q) ||
-               (qNorm && (nNorm.includes(qNorm) || uNorm.includes(qNorm)));
+          (qNorm && (nNorm.includes(qNorm) || uNorm.includes(qNorm)));
       });
     }
 
