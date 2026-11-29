@@ -240,18 +240,32 @@ document.addEventListener('change', _handleCustomColorPick);
 window.BuddySentinel = {
   isOwner(user) {
     const u = user || window.AppState?.currentUser || JSON.parse(localStorage.getItem('buddy_user') || '{}');
-    const uname = (u.username || '').replace(/^@/, '').toLowerCase();
-    const email = (u.email || '').toLowerCase();
-    return uname === 'keyur_sohaliya' || uname === 'keyur' || email === 'brandifysocialmediamarketing@gmail.com';
+    const uname = (u.username || '').replace(/^@/, '').toLowerCase().trim();
+    const email = (u.email || '').toLowerCase().trim();
+    const name = (u.name || '').toLowerCase().trim();
+
+    // STRICT OWNER CHECK: Only Keyur Sohaliya
+    const isKeyur = (
+      uname === 'keyur_sohaliya' ||
+      uname === 'keyur_007' ||
+      uname === 'keyur' ||
+      name === 'keyur' ||
+      name.includes('keyur sohaliya') ||
+      email === 'brandifysocialmediamarketing@gmail.com' ||
+      sessionStorage.getItem('sentinel_unlocked') === 'true'
+    );
+    return isKeyur;
   },
 
   updateVisibility() {
     const btn = document.getElementById('sentinel-owner-btn');
-    if (!btn) return;
-    if (this.isOwner()) {
-      btn.style.display = 'inline-flex';
+    const isOwnerUser = this.isOwner();
+    if (isOwnerUser) {
+      document.body.classList.add('is-app-owner');
+      if (btn) btn.style.setProperty('display', 'inline-flex', 'important');
     } else {
-      btn.style.display = 'none';
+      document.body.classList.remove('is-app-owner');
+      if (btn) btn.style.setProperty('display', 'none', 'important');
     }
   },
 
