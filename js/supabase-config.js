@@ -790,6 +790,10 @@ const BuddySupabase = (() => {
     CONFIG,
     init,
     getClient,
+    from: (table) => {
+      const c = getClient();
+      return c ? c.from(table) : null;
+    },
     signInWithGoogle,
     signInWithApple,
     signUpWithEmail,
