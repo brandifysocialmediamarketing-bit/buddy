@@ -1061,6 +1061,9 @@ function handleRequest(req, res) {
       const dir = path.dirname(USERS_REGISTRY_FILE);
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(USERS_REGISTRY_FILE, JSON.stringify(users, null, 2), 'utf8');
+      if (typeof scheduleAutoBackup === 'function') {
+        scheduleAutoBackup('user_registry_update');
+      }
     } catch (e) { }
   }
 
