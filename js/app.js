@@ -258,14 +258,11 @@ window.BuddySentinel = {
   },
 
   updateVisibility() {
-    const btn = document.getElementById('sentinel-owner-btn');
     const isOwnerUser = this.isOwner();
     if (isOwnerUser) {
       document.body.classList.add('is-app-owner');
-      if (btn) btn.style.setProperty('display', 'inline-flex', 'important');
     } else {
       document.body.classList.remove('is-app-owner');
-      if (btn) btn.style.setProperty('display', 'none', 'important');
     }
   },
 
