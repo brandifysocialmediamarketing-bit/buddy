@@ -1315,6 +1315,26 @@ const ChatManager = (() => {
     if (inp) {
       inp.addEventListener('focus', () => {
         _inputFocusedAt = Date.now();
+        document.body.classList.add('keyboard-visible');
+        document.documentElement.dataset.keyboard = 'open';
+        if (window.BuddyAdaptive?.recompute) window.BuddyAdaptive.recompute();
+
+        [50, 150, 280, 420].forEach(delay => {
+          setTimeout(() => {
+            if (window.BuddyAdaptive?.recompute) window.BuddyAdaptive.recompute();
+            _scrollToBottom(false);
+            try {
+              inp.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            } catch (e) { }
+          }, delay);
+        });
+      });
+
+      inp.addEventListener('blur', () => {
+        setTimeout(() => {
+          if (window.BuddyAdaptive?.recompute) window.BuddyAdaptive.recompute();
+          _scrollToBottom(false);
+        }, 120);
       });
     }
 
