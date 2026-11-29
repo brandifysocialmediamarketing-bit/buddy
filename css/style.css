@@ -14890,11 +14890,16 @@ body {
 }
 
 /* Virtual Keyboard Open Adaptations */
-[data-keyboard="open"] .chat-area {
+[data-keyboard="open"] .chat-area,
+body.keyboard-visible .chat-area {
+  top: var(--app-top, 0px) !important;
+  bottom: auto !important;
   height: var(--app-vh, 100dvh) !important;
+  max-height: var(--app-vh, 100dvh) !important;
 }
 
-[data-keyboard="open"] .composer {
+[data-keyboard="open"] .composer,
+body.keyboard-visible .composer {
   margin-bottom: 4px !important;
 }
 
