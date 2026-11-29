@@ -236,10 +236,77 @@ function _handleCustomColorPick(e) {
 document.addEventListener('input', _handleCustomColorPick);
 document.addEventListener('change', _handleCustomColorPick);
 
+/* ── Sentinel Owner Health & Cloud Backup Integration ── */
+window.BuddySentinel = {
+  isOwner(user) {
+    const u = user || window.AppState?.currentUser || JSON.parse(localStorage.getItem('buddy_user') || '{}');
+    const uname = (u.username || '').replace(/^@/, '').toLowerCase();
+    const email = (u.email || '').toLowerCase();
+    return uname === 'keyur_sohaliya' || uname === 'keyur' || email === 'brandifysocialmediamarketing@gmail.com';
+  },
+
+  updateVisibility() {
+    const btn = document.getElementById('sentinel-owner-btn');
+    if (!btn) return;
+    if (this.isOwner()) {
+      btn.style.display = 'inline-flex';
+    } else {
+      btn.style.display = 'none';
+    }
+  },
+
+  async triggerBackup(reason = 'client_activity') {
+    try {
+      const posts = JSON.parse(localStorage.getItem('buddy_posts') || '[]');
+      await fetch('/api/system/backups/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          backup_type: reason,
+          client_snapshot: {
+            posts,
+            user: window.AppState?.currentUser?.username || 'user',
+            timestamp: new Date().toISOString()
+          }
+        })
+      });
+    } catch (e) { }
+  }
+};
+
+// 4-Tap Logo Secret Trigger for Owner
+let _logoTapCount = 0;
+let _logoTapTimer = null;
+document.addEventListener('click', (e) => {
+  if (e.target.closest('.app-logo') || e.target.closest('.sidebar-brand-logo')) {
+    _logoTapCount++;
+    clearTimeout(_logoTapTimer);
+    if (_logoTapCount >= 4) {
+      _logoTapCount = 0;
+      if (window.BuddySentinel.isOwner() || sessionStorage.getItem('sentinel_unlocked') === 'true') {
+        window.open('/admin.html', '_blank');
+      } else {
+        const pin = prompt('Enter BUDDY Master Owner PIN:');
+        if (pin === '7007') {
+          sessionStorage.setItem('sentinel_unlocked', 'true');
+          window.open('/admin.html', '_blank');
+        } else if (pin) {
+          alert('Incorrect Master PIN');
+        }
+      }
+    } else {
+      _logoTapTimer = setTimeout(() => { _logoTapCount = 0; }, 2500);
+    }
+  }
+});
+
 /* ── Boot Initializer ── */
 (function boot() {
   // Initialize Auth (which validates session and boots ChatManager once)
   if (window.AuthManager) {
     window.AuthManager.init();
   }
+  // Check Sentinel owner visibility
+  window.BuddySentinel.updateVisibility();
+  setInterval(() => window.BuddySentinel.updateVisibility(), 3000);
 })();
