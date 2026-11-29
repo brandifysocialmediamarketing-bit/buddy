@@ -1526,6 +1526,22 @@ const ChatManager = (() => {
     const conv = conversations.find(c => c.id === activeConvId);
     if (!conv) return;
 
+    let replyToData = null;
+    if (_replyingToMsg) {
+      const authorName = _replyingToMsg.from === 'me' ? 'You' : (conv.nickname || conv.name || 'Friend');
+      let previewText = _replyingToMsg.body || '';
+      if (_replyingToMsg.type === 'voice') previewText = '🎙️ Voice note';
+      else if (_replyingToMsg.type === 'image') previewText = '📷 Photo';
+      else if (_replyingToMsg.type === 'video') previewText = '🎥 Video';
+
+      replyToData = {
+        id: _replyingToMsg.id,
+        text: previewText || 'Message',
+        senderName: authorName
+      };
+      cancelReply();
+    }
+
     const tempId = 'm_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
     const msg = {
       id: tempId,
@@ -1534,6 +1550,7 @@ const ChatManager = (() => {
       body: type === 'text' ? content : (content || ''),
       media: mediaUrl || undefined,
       duration: duration || undefined,
+      replyTo: replyToData || undefined,
       time: _now(),
       seen: false,
       reactions: []
@@ -1553,11 +1570,16 @@ const ChatManager = (() => {
     }
 
     if (window.BuddySupabase && currentUser && currentUser.id && conv.id) {
+      let bodyToSave = msg.body || '';
+      if (replyToData) {
+        bodyToSave = `[[reply:${replyToData.id}:${encodeURIComponent(replyToData.senderName)}:${encodeURIComponent(replyToData.text)}]]` + (bodyToSave ? '\n' + bodyToSave : '');
+      }
+
       BuddySupabase.insertMessage({
         conversation_id: conv.id,
         sender_id: currentUser.id,
         type: type,
-        body: msg.body || '',
+        body: bodyToSave,
         media_url: mediaUrl || null,
         duration: duration || null
       }).then(inserted => {
