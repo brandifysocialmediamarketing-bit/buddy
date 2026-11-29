@@ -11,10 +11,30 @@
         "followed_at": 1795945234305
       }
     ],
-    "keyur_007": []
+    "keyur_007": [],
+    "buddy_ai": [
+      {
+        "id": "bdd8eb82-0c43-4e33-904c-e0efb619566b",
+        "name": "KEYUR",
+        "username": "KEYUR_007",
+        "avatar": "",
+        "avatar_color": "#6366F1",
+        "is_verified": false,
+        "followed_at": 1795948814515
+      }
+    ]
   },
   "following": {
     "keyur_007": [
+      {
+        "id": "buddy_ai",
+        "name": "BUDDY AI",
+        "username": "buddy_ai",
+        "avatar": "",
+        "avatar_color": "linear-gradient(135deg, #6366F1 0%, #EC4899 100%)",
+        "is_verified": false,
+        "followed_at": 1795948814515
+      },
       {
         "id": "usr_kevaldesai",
         "name": "Keval Desai",
