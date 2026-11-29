@@ -877,6 +877,9 @@
       allPosts = allPosts.filter(p => p.id !== postId);
       localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
       fetch('/api/posts?id=' + encodeURIComponent(postId), { method: 'DELETE' }).catch(() => {});
+      if (window.BuddySentinel && window.BuddySentinel.triggerBackup) {
+        window.BuddySentinel.triggerBackup('post_deleted');
+      }
     } catch (e) {}
 
     const detailOverlay = document.getElementById('insta-post-detail-overlay');
