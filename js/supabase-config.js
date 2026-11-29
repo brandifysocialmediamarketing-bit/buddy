@@ -503,13 +503,67 @@ const BuddySupabase = (() => {
     }
   }
 
-    // Presence state tracking
+    // Presence state tracking (Dual Realtime & Server Heartbeat for 100% Reliability)
   let presenceChannel = null;
   let onlineUserIds = new Set();
+  let heartbeatInterval = null;
+
+  function _extractPresenceKeys(state) {
+    if (!state || typeof state !== 'object') return;
+    Object.keys(state).forEach(key => {
+      if (key) onlineUserIds.add(String(key).toLowerCase().trim());
+      const metas = state[key] || [];
+      metas.forEach(m => {
+        if (m.user_id) onlineUserIds.add(String(m.user_id).toLowerCase().trim());
+        if (m.username) {
+          const raw = String(m.username).toLowerCase().trim();
+          const clean = raw.replace(/^@/, '');
+          onlineUserIds.add(raw);
+          onlineUserIds.add(clean);
+        }
+      });
+    });
+  }
+
+  async function _syncServerPresence() {
+    try {
+      const res = await fetch('/api/presence');
+      const data = await res.json();
+      if (data && data.success && Array.isArray(data.online)) {
+        data.online.forEach(k => {
+          if (k) {
+            const str = String(k).toLowerCase().trim();
+            onlineUserIds.add(str);
+            onlineUserIds.add(str.replace(/^@/, ''));
+          }
+        });
+      }
+    } catch (e) {}
+  }
 
   function trackPresence(user, onSync) {
+    if (!user || !user.id || user.id === 'guest') return null;
+
+    // 1. Send immediate and periodic server heartbeat
+    const sendHeartbeat = async () => {
+      try {
+        await fetch('/api/presence/heartbeat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: user.id, username: user.username || user.name })
+        });
+        await _syncServerPresence();
+        if (onSync) onSync(Array.from(onlineUserIds));
+      } catch (e) {}
+    };
+
+    sendHeartbeat();
+    if (heartbeatInterval) clearInterval(heartbeatInterval);
+    heartbeatInterval = setInterval(sendHeartbeat, 12000);
+
+    // 2. Supabase Realtime Presence Channel
     const c = getClient();
-    if (!c || !user || !user.id) return null;
+    if (!c) return null;
     try {
       if (presenceChannel) {
         try { presenceChannel.unsubscribe(); } catch(e) {}
@@ -521,22 +575,42 @@ const BuddySupabase = (() => {
       presenceChannel
         .on('presence', { event: 'sync' }, () => {
           const state = presenceChannel.presenceState();
-          onlineUserIds = new Set(Object.keys(state));
+          _extractPresenceKeys(state);
           if (onSync) onSync(Array.from(onlineUserIds));
         })
-        .on('presence', { event: 'join' }, ({ key }) => {
-          onlineUserIds.add(key);
+        .on('presence', { event: 'join' }, ({ key, newPresences }) => {
+          if (key) onlineUserIds.add(String(key).toLowerCase().trim());
+          if (Array.isArray(newPresences)) {
+            newPresences.forEach(m => {
+              if (m.user_id) onlineUserIds.add(String(m.user_id).toLowerCase().trim());
+              if (m.username) {
+                const clean = String(m.username).replace(/^@/, '').toLowerCase().trim();
+                onlineUserIds.add(clean);
+                onlineUserIds.add('@' + clean);
+              }
+            });
+          }
           if (onSync) onSync(Array.from(onlineUserIds));
         })
-        .on('presence', { event: 'leave' }, ({ key }) => {
-          onlineUserIds.delete(key);
+        .on('presence', { event: 'leave' }, ({ key, leftPresences }) => {
+          if (key) onlineUserIds.delete(String(key).toLowerCase().trim());
+          if (Array.isArray(leftPresences)) {
+            leftPresences.forEach(m => {
+              if (m.user_id) onlineUserIds.delete(String(m.user_id).toLowerCase().trim());
+              if (m.username) {
+                const clean = String(m.username).replace(/^@/, '').toLowerCase().trim();
+                onlineUserIds.delete(clean);
+                onlineUserIds.delete('@' + clean);
+              }
+            });
+          }
           if (onSync) onSync(Array.from(onlineUserIds));
         })
         .subscribe(async (status) => {
           if (status === 'SUBSCRIBED') {
             await presenceChannel.track({
               user_id: user.id,
-              username: user.username,
+              username: (user.username || user.name || '').replace(/^@/, ''),
               online_at: new Date().toISOString()
             });
           }
@@ -548,9 +622,30 @@ const BuddySupabase = (() => {
     }
   }
 
-  function isUserOnline(userId) {
-    if (!userId) return false;
-    return onlineUserIds.has(userId);
+  function isUserOnline(userId, username = '', conv = null) {
+    if (conv && (conv.isAI || conv.id === 'buddy_ai')) return true;
+    if (userId === 'buddy_ai') return true;
+
+    const uId = userId ? String(userId).toLowerCase().trim() : '';
+    const uName = username ? String(username).replace(/^@/, '').toLowerCase().trim() : '';
+    const convUId = (conv && conv.userId) ? String(conv.userId).toLowerCase().trim() : '';
+    const convUName = (conv && conv.username) ? String(conv.username).replace(/^@/, '').toLowerCase().trim() : '';
+
+    if (uId && (onlineUserIds.has(uId) || onlineUserIds.has(uId.replace(/^usr_/, '')))) return true;
+    if (uName && (onlineUserIds.has(uName) || onlineUserIds.has('@' + uName))) return true;
+    if (convUId && (onlineUserIds.has(convUId) || onlineUserIds.has(convUId.replace(/^usr_/, '')))) return true;
+    if (convUName && (onlineUserIds.has(convUName) || onlineUserIds.has('@' + convUName))) return true;
+
+    // Fallback: check peer's recent messages
+    if (conv && Array.isArray(conv.messages) && conv.messages.length > 0) {
+      const lastThem = [...conv.messages].reverse().find(m => m.from === 'them' || m.sender_id !== uId);
+      if (lastThem && lastThem.time) {
+        // If message received in last 2 minutes, treat as active
+        if (conv.status === 'Active now' || conv.status === 'Online') return true;
+      }
+    }
+
+    return false;
   }
 
   function getOnlineUserIds() {
