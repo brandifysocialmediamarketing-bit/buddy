@@ -643,7 +643,7 @@ const ChatManager = (() => {
       const isActive = conv.id === activeConvId;
       const displayName = conv.nickname || conv.name;
 
-      const isOnline = conv.isAI || (window.BuddySupabase && typeof window.BuddySupabase.isUserOnline === 'function' && window.BuddySupabase.isUserOnline(conv.userId));
+      const isOnline = conv.isAI || (window.BuddySupabase && typeof window.BuddySupabase.isUserOnline === 'function' && window.BuddySupabase.isUserOnline(conv.userId, conv.username, conv));
 
       let rawPreview = conv.lastMsgPreview || (conv.isAI ? 'AI Companion' : (isOnline ? 'Active now' : 'Tap to start chat'));
       let timeLabel = conv.lastMsgTime || '';
