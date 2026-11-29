@@ -672,15 +672,6 @@ input {
   flex-shrink: 0;
 }
 
-/* Owner-only Sentinel Button (Strictly hidden for all normal users) */
-#sentinel-owner-btn {
-  display: none !important;
-}
-
-body.is-app-owner #sentinel-owner-btn {
-  display: inline-flex !important;
-}
-
 /* Icon buttons (Always visible circle in light & dark mode) */
 .icon-btn {
   width: 35px;
