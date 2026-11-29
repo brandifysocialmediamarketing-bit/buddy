@@ -643,12 +643,17 @@ const TapesManager = (() => {
 
     // Cloud update if Supabase available
     if (window.BuddySupabase) {
-      window.BuddySupabase
-        .from('tapes')
-        .update({ likes_count: tape.likes_count })
-        .eq('id', tapeId)
-        .then(() => { })
-        .catch(() => { });
+      const client = typeof window.BuddySupabase.from === 'function'
+        ? window.BuddySupabase
+        : (typeof window.BuddySupabase.getClient === 'function' ? window.BuddySupabase.getClient() : null);
+      if (client && typeof client.from === 'function') {
+        client
+          .from('tapes')
+          .update({ likes_count: tape.likes_count })
+          .eq('id', tapeId)
+          .then(() => { })
+          .catch(() => { });
+      }
     }
   }
 
