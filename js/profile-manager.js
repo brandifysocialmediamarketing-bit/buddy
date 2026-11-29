@@ -413,7 +413,6 @@
     // 4. Content Grid (3-Col Posts / Reels or Private Lock)
     _renderContentGrid(user, isLockedPrivate);
   }
-  }
 
   // ── Render Story Highlights ──
   function _renderHighlights(user, isMe) {
