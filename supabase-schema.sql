@@ -334,5 +334,36 @@ create policy "Users can update their radar status"
   on public.radar_buddies for insert
   with check (auth.uid() = user_id);
 
+-- ========================================================
+-- 12. SYSTEM BACKUPS & CLOUD SNAPSHOTS (BUDDY Sentinel)
+-- ========================================================
+create table if not exists public.buddy_system_backups (
+  id uuid default gen_random_uuid() primary key,
+  backup_type text default 'auto_update',
+  app_version text default 'v227',
+  backup_data jsonb not null,
+  summary jsonb default '{}'::jsonb,
+  created_by text default 'owner',
+  status text default 'healthy',
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+create index if not exists idx_buddy_system_backups_created_at on public.buddy_system_backups(created_at desc);
+
+alter table public.buddy_system_backups enable row level security;
+
+create policy "Allow read buddy backups"
+  on public.buddy_system_backups for select
+  using (true);
+
+create policy "Allow insert buddy backups"
+  on public.buddy_system_backups for insert
+  with check (true);
+
+create policy "Allow delete buddy backups"
+  on public.buddy_system_backups for delete
+  using (true);
+
+
 
 
