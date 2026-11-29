@@ -1845,6 +1845,35 @@
     <div class="insta-social-list-sheet" id="insta-social-list-content"></div>
   </div>
 
+  <!-- INSTAGRAM UNFOLLOW ACTION SHEET MODAL -->
+  <div class="modal-overlay hidden" id="insta-unfollow-overlay" onclick="if(event.target===this)ProfileManager.closeUnfollowSheet()">
+    <div class="insta-unfollow-sheet" id="insta-unfollow-content">
+      <div class="ius-avatar-wrap">
+        <div class="ius-avatar" id="ius-avatar">U</div>
+      </div>
+      <div class="ius-username" id="ius-username">@user</div>
+      <div class="ius-divider"></div>
+      <button type="button" class="ius-option-btn danger" id="ius-btn-unfollow" onclick="ProfileManager.executeUnfollow()">Unfollow</button>
+      <div class="ius-divider"></div>
+      <button type="button" class="ius-option-btn" onclick="ProfileManager.closeUnfollowSheet()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- INSTAGRAM REMOVE FOLLOWER CONFIRMATION SHEET MODAL -->
+  <div class="modal-overlay hidden" id="insta-remove-follower-overlay" onclick="if(event.target===this)ProfileManager.closeRemoveFollowerSheet()">
+    <div class="insta-unfollow-sheet" id="insta-remove-follower-content">
+      <div class="ius-avatar-wrap">
+        <div class="ius-avatar" id="ius-remove-avatar">U</div>
+      </div>
+      <div class="ius-title">Remove follower?</div>
+      <div class="ius-desc" id="ius-remove-desc">Instagram won't tell this user they were removed from your followers.</div>
+      <div class="ius-divider"></div>
+      <button type="button" class="ius-option-btn danger" id="ius-btn-confirm-remove" onclick="ProfileManager.executeRemoveFollower()">Remove</button>
+      <div class="ius-divider"></div>
+      <button type="button" class="ius-option-btn" onclick="ProfileManager.closeRemoveFollowerSheet()">Cancel</button>
+    </div>
+  </div>
+
   <!-- INSTAGRAM-STYLE SHARE / FORWARD MODAL -->
   <div class="modal-overlay hidden" id="forward-overlay" onclick="if(event.target===this)ChatManager.closeForwardModal()">
     <div class="insta-share-sheet modal-card">
