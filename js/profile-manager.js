@@ -173,6 +173,43 @@
         graph.followers[userKey] = data.followers || [];
         graph.following[userKey] = data.following || [];
         _saveSocialGraph(graph);
+
+        // Instantly update stats row in DOM if this profile is open
+        if (currentViewedUserData && _normalizeUserKey(currentViewedUserData) === userKey) {
+          const statBoxes = document.querySelectorAll('.iph-stat-box');
+          if (statBoxes && statBoxes.length >= 3) {
+            const followersNum = statBoxes[1].querySelector('.iph-stat-num');
+            const followingNum = statBoxes[2].querySelector('.iph-stat-num');
+            if (followersNum) followersNum.textContent = (data.followers || []).length;
+            if (followingNum) followingNum.textContent = (data.following || []).length;
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  // Sync posts for target user from Supabase or cloud storage
+  async function _syncUserPosts(userId) {
+    if (!userId) return;
+    try {
+      if (window.BuddySupabase && typeof window.BuddySupabase.getUserPosts === 'function') {
+        const remotePosts = await window.BuddySupabase.getUserPosts(userId);
+        if (Array.isArray(remotePosts) && remotePosts.length > 0) {
+          const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
+          let added = false;
+          remotePosts.forEach(rp => {
+            if (!allPosts.some(p => p.id === rp.id)) {
+              allPosts.unshift(rp);
+              added = true;
+            }
+          });
+          if (added) {
+            localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
+            if (currentViewedUserData && (currentViewedUserData.id === userId || currentViewedUserId === userId)) {
+              _renderProfileView(currentViewedUserData);
+            }
+          }
+        }
       }
     } catch (e) {}
   }
