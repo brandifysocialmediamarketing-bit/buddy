@@ -587,24 +587,308 @@
 
     const me = _getCurrentUser();
     const user = currentViewedUserData || (currentViewedUserId === me.id ? me : { id: currentViewedUserId });
-    const isLocked = user.is_private && user.id !== me.id && !_isFollowing(user.id);
+    const isLocked = user.is_private && !isAcceptedFollower;
     _renderContentGrid(user, isLocked);
   }
 
-  // ── Follow / Unfollow User Toggle ──
-  function toggleFollow(userId) {
-    const status = _isFollowing(userId);
-    if (status) {
-      _setFollowing(userId, null);
-      if (window.showToast) window.showToast('Unfollowed');
-    } else {
-      _setFollowing(userId, 'following');
-      if (window.showToast) window.showToast('✅ Followed successfully');
+  // ── Instagram Follow / Unfollow System ──
+  let currentSocialModalUserKey = null;
+  let currentSocialModalTab = 'followers';
+  let currentSocialSearchTerm = '';
+
+  async function toggleFollow(targetUserKey) {
+    const me = _getCurrentUser();
+    const meKey = _normalizeUserKey(me);
+    const targetKey = _normalizeUserKey(targetUserKey);
+    if (!targetKey || meKey === targetKey) return;
+
+    const targetUser = currentViewedUserData || { id: targetKey, username: targetKey, name: targetKey };
+    const graph = _getSocialGraph();
+    graph.following[meKey] = graph.following[meKey] || [];
+    graph.followers[targetKey] = graph.followers[targetKey] || [];
+
+    const meClean = {
+      id: me.id,
+      name: me.name || meKey,
+      username: (me.username || meKey).replace(/^@/, ''),
+      avatar: me.avatar || '',
+      avatar_color: me.avatar_color || '#F43F5E',
+      is_verified: !!me.is_verified,
+      followed_at: Date.now()
+    };
+
+    const targetClean = {
+      id: targetUser.id || targetKey,
+      name: targetUser.name || targetKey,
+      username: (targetUser.username || targetKey).replace(/^@/, ''),
+      avatar: targetUser.avatar || '',
+      avatar_color: targetUser.avatar_color || '#6366F1',
+      is_verified: !!targetUser.is_verified,
+      followed_at: Date.now()
+    };
+
+    if (!graph.following[meKey].some(u => _normalizeUserKey(u) === targetKey)) {
+      graph.following[meKey].unshift(targetClean);
+    }
+    if (!graph.followers[targetKey].some(u => _normalizeUserKey(u) === meKey)) {
+      graph.followers[targetKey].unshift(meClean);
+    }
+    _saveSocialGraph(graph);
+
+    // Push to server social API
+    fetch('/api/users/follow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ followerUser: meClean, targetUser: targetClean, action: 'follow' })
+    }).catch(() => {});
+
+    // Notify target in Activity Manager
+    if (window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
+      window.ActivityManager.addActivity({
+        type: 'follow',
+        sender_id: me.id,
+        sender_name: me.name,
+        sender_username: me.username,
+        sender_color: me.avatar_color,
+        sender_verified: me.is_verified,
+        text: 'started following you.'
+      });
     }
 
+    if (window.showToast) window.showToast(`✅ Following @${targetClean.username}`);
+    _renderProfileView(currentViewedUserData || me);
+    if (currentSocialModalUserKey) {
+      _renderSocialListModalContent();
+    }
+  }
+
+  function confirmUnfollow(targetUserKey) {
     const me = _getCurrentUser();
-    const user = currentViewedUserData || (currentViewedUserId === me.id ? me : { id: currentViewedUserId });
-    _renderProfileView(user);
+    const meKey = _normalizeUserKey(me);
+    const targetKey = _normalizeUserKey(targetUserKey);
+    const targetUser = currentViewedUserData || { id: targetKey, username: targetKey, name: targetKey };
+    const uname = (targetUser.username || targetKey).replace(/^@/, '');
+
+    if (!confirm(`Unfollow @${uname}? Their posts will no longer appear on your feed.`)) {
+      return;
+    }
+
+    const graph = _getSocialGraph();
+    graph.following[meKey] = (graph.following[meKey] || []).filter(u => _normalizeUserKey(u) !== targetKey);
+    graph.followers[targetKey] = (graph.followers[targetKey] || []).filter(u => _normalizeUserKey(u) !== meKey);
+    _saveSocialGraph(graph);
+
+    fetch('/api/users/follow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ followerUser: me, targetUser: targetUser, action: 'unfollow' })
+    }).catch(() => {});
+
+    if (window.showToast) window.showToast(`Unfollowed @${uname}`);
+    _renderProfileView(currentViewedUserData || me);
+    if (currentSocialModalUserKey) {
+      _renderSocialListModalContent();
+    }
+  }
+
+  function removeFollower(followerUserKey) {
+    const me = _getCurrentUser();
+    const meKey = _normalizeUserKey(me);
+    const fKey = _normalizeUserKey(followerUserKey);
+    const uname = fKey.replace(/^@/, '');
+
+    if (!confirm(`Remove @${uname} from your followers? They won't be notified.`)) {
+      return;
+    }
+
+    const graph = _getSocialGraph();
+    graph.followers[meKey] = (graph.followers[meKey] || []).filter(u => _normalizeUserKey(u) !== fKey);
+    graph.following[fKey] = (graph.following[fKey] || []).filter(u => _normalizeUserKey(u) !== meKey);
+    _saveSocialGraph(graph);
+
+    fetch('/api/users/follow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        followerUser: { id: meKey, username: meKey },
+        targetUser: { id: fKey, username: fKey },
+        action: 'remove_follower'
+      })
+    }).catch(() => {});
+
+    if (window.showToast) window.showToast(`Removed @${uname}`);
+    _renderProfileView(me);
+    if (currentSocialModalUserKey) {
+      _renderSocialListModalContent();
+    }
+  }
+
+  // ── Instagram Followers / Following Modal ──
+  function openFollowersModal(userKey) {
+    const me = _getCurrentUser();
+    currentSocialModalUserKey = _normalizeUserKey(userKey || currentViewedUserData || me);
+    currentSocialModalTab = 'followers';
+    currentSocialSearchTerm = '';
+    const overlay = document.getElementById('insta-social-list-overlay');
+    if (overlay) overlay.classList.remove('hidden');
+    _renderSocialListModalContent();
+  }
+
+  function openFollowingModal(userKey) {
+    const me = _getCurrentUser();
+    currentSocialModalUserKey = _normalizeUserKey(userKey || currentViewedUserData || me);
+    currentSocialModalTab = 'following';
+    currentSocialSearchTerm = '';
+    const overlay = document.getElementById('insta-social-list-overlay');
+    if (overlay) overlay.classList.remove('hidden');
+    _renderSocialListModalContent();
+  }
+
+  function closeSocialListModal() {
+    const overlay = document.getElementById('insta-social-list-overlay');
+    if (overlay) overlay.classList.add('hidden');
+    currentSocialModalUserKey = null;
+  }
+
+  function switchSocialTab(tab) {
+    currentSocialModalTab = tab;
+    currentSocialSearchTerm = '';
+    _renderSocialListModalContent();
+  }
+
+  function filterSocialList(query) {
+    currentSocialSearchTerm = (query || '').toLowerCase().trim();
+    _renderSocialListRowsOnly();
+  }
+
+  function _renderSocialListModalContent() {
+    const container = document.getElementById('insta-social-list-content');
+    if (!container) return;
+
+    const me = _getCurrentUser();
+    const meKey = _normalizeUserKey(me);
+    const targetKey = currentSocialModalUserKey || meKey;
+    const isTargetMe = targetKey === meKey;
+
+    const graph = _getSocialGraph();
+    const followers = graph.followers[targetKey] || [];
+    const following = graph.following[targetKey] || [];
+
+    const activeList = currentSocialModalTab === 'followers' ? followers : following;
+
+    container.innerHTML = `
+      <div class="isl-header">
+        <button type="button" class="isl-close-btn" onclick="ProfileManager.closeSocialListModal()" title="Back">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="isl-title">@${_escapeHtml(targetKey)}</div>
+        <div style="width: 24px;"></div>
+      </div>
+
+      <div class="isl-tabs-row">
+        <button type="button" class="isl-tab ${currentSocialModalTab === 'followers' ? 'active' : ''}" onclick="ProfileManager.switchSocialTab('followers')">
+          ${followers.length} Followers
+        </button>
+        <button type="button" class="isl-tab ${currentSocialModalTab === 'following' ? 'active' : ''}" onclick="ProfileManager.switchSocialTab('following')">
+          ${following.length} Following
+        </button>
+      </div>
+
+      <div class="isl-search-wrap">
+        <input type="text" class="isl-search-input" placeholder="Search ${currentSocialModalTab}..." oninput="ProfileManager.filterSocialList(this.value)" value="${_escapeHtml(currentSocialSearchTerm)}" />
+      </div>
+
+      <div class="isl-list-body" id="isl-rows-container">
+        <!-- Rendered by _renderSocialListRowsOnly -->
+      </div>
+    `;
+
+    _renderSocialListRowsOnly();
+  }
+
+  function _renderSocialListRowsOnly() {
+    const rowsContainer = document.getElementById('isl-rows-container');
+    if (!rowsContainer) return;
+
+    const me = _getCurrentUser();
+    const meKey = _normalizeUserKey(me);
+    const targetKey = currentSocialModalUserKey || meKey;
+    const isTargetMe = targetKey === meKey;
+
+    const graph = _getSocialGraph();
+    const rawList = currentSocialModalTab === 'followers' ? (graph.followers[targetKey] || []) : (graph.following[targetKey] || []);
+
+    let list = rawList;
+    if (currentSocialSearchTerm) {
+      list = rawList.filter(u => {
+        const uname = (u.username || '').toLowerCase();
+        const name = (u.name || '').toLowerCase();
+        return uname.includes(currentSocialSearchTerm) || name.includes(currentSocialSearchTerm);
+      });
+    }
+
+    if (list.length === 0) {
+      rowsContainer.innerHTML = `
+        <div class="isl-empty-box">
+          <div class="isl-empty-icon">${currentSocialModalTab === 'followers' ? '👥' : '✨'}</div>
+          <div style="font-size:16px;font-weight:700;color:#fff;">No ${currentSocialModalTab} yet</div>
+          <div style="font-size:13px;color:#8E8E93;">${currentSocialSearchTerm ? 'No users matching your search.' : `When people follow @${targetKey}, they'll show up here.`}</div>
+        </div>
+      `;
+      return;
+    }
+
+    rowsContainer.innerHTML = list.map(u => {
+      const uKey = _normalizeUserKey(u);
+      const isThisUserMe = uKey === meKey;
+      const amIFollowingThisUser = _isFollowing(me, u);
+      const initial = (u.name || u.username || 'U').charAt(0).toUpperCase();
+
+      let actionBtnHtml = '';
+      if (isTargetMe) {
+        if (currentSocialModalTab === 'followers') {
+          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-remove" onclick="ProfileManager.removeFollower('${u.username || u.id}')">Remove</button>`;
+        } else {
+          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.confirmUnfollow('${u.username || u.id}')">Following</button>`;
+        }
+      } else {
+        if (isThisUserMe) {
+          actionBtnHtml = `<span style="font-size:12.5px;color:#8E8E93;padding:6px 12px;font-weight:600;">You</span>`;
+        } else if (amIFollowingThisUser) {
+          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.confirmUnfollow('${u.username || u.id}')">Following</button>`;
+        } else {
+          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-follow" onclick="ProfileManager.toggleFollow('${u.username || u.id}')">Follow</button>`;
+        }
+      }
+
+      return `
+        <div class="isl-user-row">
+          <div class="isl-user-left" onclick="ProfileManager.openUserProfile('${u.id}', ${JSON.stringify(u).replace(/"/g, '&quot;')}); ProfileManager.closeSocialListModal();">
+            <div class="isl-avatar" style="background:${u.avatar_color || '#6366F1'};">
+              ${u.avatar ? `<img src="${u.avatar}" alt="${_escapeHtml(u.name || u.username)}" />` : initial}
+            </div>
+            <div class="isl-user-info">
+              <span class="isl-uname">
+                ${_escapeHtml(u.username || u.name)}
+                ${u.is_verified ? '<span class="verified-badge-pill" style="display:inline-flex;margin-left:3px;vertical-align:middle;"><svg width="13" height="13" viewBox="0 0 24 24" fill="#0095F6"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg></span>' : ''}
+              </span>
+              <span class="isl-fullname">${_escapeHtml(u.name || u.username)}</span>
+            </div>
+          </div>
+          <div class="isl-user-right">
+            ${actionBtnHtml}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ── Smooth Scroll to Posts Section ──
+  function scrollToPosts() {
+    const tabs = document.querySelector('.insta-tabs-bar');
+    if (tabs) {
+      tabs.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   // ── Message User directly from Profile ──
