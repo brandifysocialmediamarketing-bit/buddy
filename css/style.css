@@ -7059,10 +7059,11 @@ html, body {
 
   /* When virtual keyboard is open on any mobile phone OR composer has focus */
   body.keyboard-visible .composer,
+  [data-keyboard="open"] .composer,
   .composer:focus-within,
   body.chat-open .composer:focus-within {
-    margin: 4px 8px 3px 8px !important;
-    margin-bottom: 3px !important;
+    margin: 4px 8px 6px 8px !important;
+    margin-bottom: 6px !important;
   }
 
   .msg-input-wrap {
