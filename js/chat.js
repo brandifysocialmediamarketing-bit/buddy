@@ -532,7 +532,7 @@ const ChatManager = (() => {
       const uNorm = uname.replace(/[@_\-\s\.]/g, '');
 
       return displayName.includes(q) || uname.includes(q) ||
-             (qNorm && (dNorm.includes(qNorm) || uNorm.includes(qNorm)));
+        (qNorm && (dNorm.includes(qNorm) || uNorm.includes(qNorm)));
     });
 
     filtered.sort((a, b) => {
