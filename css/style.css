@@ -4907,19 +4907,6 @@ body {
     transform: translateY(-8px);
   }
 }
-}
-
-@keyframes floatEmptyLogo {
-
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-7px);
-  }
-}
 
 /* PWA Download / Install App Button */
 .install-app-btn {
