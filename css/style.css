@@ -16128,7 +16128,7 @@ body.keyboard-visible .composer {
 
 .insta-slider:before {
   position: absolute !important;
-  content: !important;
+  content: "" !important;
   height: 22px !important;
   width: 22px !important;
   left: 3px !important;
