@@ -3537,7 +3537,12 @@ const ChatManager = (() => {
     },
     getRequestsCount: () => {
       return (conversations || []).filter(c => c.isRequest && c.requestStatus !== 'accepted').length;
-    }
+    },
+    startReply,
+    cancelReply,
+    scrollToMessage,
+    openForwardModal: _openForwardModal,
+    closeForwardModal: _closeForwardModal
   };
 })();
 
