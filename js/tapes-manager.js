@@ -219,7 +219,12 @@ const TapesManager = (() => {
   async function _syncCloudTapes() {
     if (!window.BuddySupabase) return;
     try {
-      const { data, error } = await window.BuddySupabase
+      const client = typeof window.BuddySupabase.from === 'function'
+        ? window.BuddySupabase
+        : (typeof window.BuddySupabase.getClient === 'function' ? window.BuddySupabase.getClient() : null);
+      if (!client || typeof client.from !== 'function') return;
+
+      const { data, error } = await client
         .from('tapes')
         .select('*')
         .order('created_at', { ascending: false })
