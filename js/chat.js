@@ -2844,8 +2844,16 @@ const ChatManager = (() => {
     // Done button in Instagram share sheet
     document.getElementById('forward-done-btn')?.addEventListener('click', _closeForwardModal);
 
-    // Delegate forward clicks, voice download clicks & message click selection
+    // Delegate forward clicks, reply clicks, voice download clicks & message click selection
     document.getElementById('messages-area')?.addEventListener('click', (e) => {
+      const replyBtn = e.target.closest('.reply-btn');
+      if (replyBtn) {
+        e.stopPropagation();
+        const msgId = replyBtn.dataset.msgId;
+        if (msgId) startReply(msgId);
+        return;
+      }
+
       const fwdBtn = e.target.closest('.forward-btn, .insta-msg-share-btn');
       if (fwdBtn) {
         e.stopPropagation();
@@ -2873,6 +2881,39 @@ const ChatManager = (() => {
         }
       }
     });
+
+    // Double-click on message bubble to reply (Instagram style)
+    document.getElementById('messages-area')?.addEventListener('dblclick', (e) => {
+      const msgWrap = e.target.closest('.msg-wrap');
+      if (msgWrap && msgWrap.dataset.msgId) {
+        startReply(msgWrap.dataset.msgId);
+      }
+    });
+
+    // Mobile swipe-to-reply gesture
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchTargetMsgId = null;
+
+    document.getElementById('messages-area')?.addEventListener('touchstart', (e) => {
+      const wrap = e.target.closest('.msg-wrap');
+      if (!wrap) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      touchTargetMsgId = wrap.dataset.msgId;
+    }, { passive: true });
+
+    document.getElementById('messages-area')?.addEventListener('touchend', (e) => {
+      if (!touchTargetMsgId) return;
+      const endX = e.changedTouches[0].clientX;
+      const endY = e.changedTouches[0].clientY;
+      const diffX = endX - touchStartX;
+      const diffY = Math.abs(endY - touchStartY);
+      if (diffX > 50 && diffY < 35) {
+        startReply(touchTargetMsgId);
+      }
+      touchTargetMsgId = null;
+    }, { passive: true });
 
     // Clicking anywhere outside messages closes active share button
     document.addEventListener('click', (e) => {
