@@ -362,9 +362,17 @@
       <!-- Tapes / Shorts View (WAF Style Vertical Video Feed) -->
       <div class="tapes-view-container hidden" id="tapes-hub-view">
         <div class="tapes-top-controls">
-          <div class="tapes-feed-badge">
-            <span>🎥</span>
-            <span>Tapes Feed</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" class="tapes-ctrl-btn tapes-back-btn" id="tapes-back-to-chats-btn" title="Back to Chats"
+              onclick="if(window.switchToChatsTab)window.switchToChatsTab();">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <div class="tapes-feed-badge">
+              <span>🎥</span>
+              <span>Tapes Feed</span>
+            </div>
           </div>
           <div style="display:flex; gap:8px;">
             <button type="button" class="tapes-ctrl-btn" id="tapes-theater-btn" title="Fullscreen Theater Mode"
