@@ -22,16 +22,25 @@
       // Real visible viewport height & width
       const vh = vv ? vv.height : innerH;
       const vw = vv ? vv.width : innerW;
+      const offsetTop = vv ? vv.offsetTop : 0;
+      const bottomInset = Math.max(0, innerH - (offsetTop + vh));
+
+      const msgInp = document.getElementById('message-input');
+      const isInputFocused = Boolean(document.activeElement && (
+        document.activeElement === msgInp ||
+        document.activeElement.tagName === 'INPUT' ||
+        document.activeElement.tagName === 'TEXTAREA'
+      ));
 
       // Virtual keyboard height detection
-      const keyboardH = Math.max(0, innerH - vh);
-      const isKeyboardOpen = keyboardH > 100;
+      const isKeyboardOpen = bottomInset > 50 || isInputFocused;
 
       // Update CSS variables on document root
       docEl.style.setProperty('--app-vh', `${Math.round(vh)}px`);
       docEl.style.setProperty('--app-vw', `${Math.round(vw)}px`);
       docEl.style.setProperty('--app-height', `${Math.round(vh)}px`);
-      docEl.style.setProperty('--keyboard-height', `${Math.round(keyboardH)}px`);
+      docEl.style.setProperty('--app-top', `${Math.round(offsetTop)}px`);
+      docEl.style.setProperty('--keyboard-height', `${Math.round(bottomInset)}px`);
 
       // Device categorization
       let device = 'desktop';
@@ -57,13 +66,22 @@
       docEl.dataset.touch = isTouch ? 'true' : 'false';
       docEl.dataset.os = isIos ? 'ios' : (isAndroid ? 'android' : 'desktop');
 
-      // Auto-scroll chat to bottom if keyboard just popped open
-      if (isKeyboardOpen && docEl.classList.contains('chat-open')) {
+      document.body.classList.toggle('keyboard-visible', isKeyboardOpen);
+
+      // Auto-scroll chat to bottom if chat is open
+      const isChatOpen = document.body.classList.contains('chat-open') ||
+                         docEl.classList.contains('chat-open') ||
+                         document.getElementById('app-screen')?.classList.contains('chat-open');
+      if (isChatOpen) {
+        if (window.scrollY !== 0 || window.pageYOffset !== 0) {
+          window.scrollTo(0, 0);
+        }
+        if (document.body.scrollTop !== 0) document.body.scrollTop = 0;
+        if (docEl.scrollTop !== 0) docEl.scrollTop = 0;
+
         const msgs = document.getElementById('messages-area');
         if (msgs) {
-          setTimeout(() => {
-            msgs.scrollTop = msgs.scrollHeight;
-          }, 60);
+          msgs.scrollTop = msgs.scrollHeight;
         }
       }
     } catch (err) {
