@@ -614,6 +614,437 @@ function handleRequest(req, res) {
     }));
   }
 
+  // ── BUDDY SENTINEL: BACKUP & SYSTEM HEALTH MONITOR ──
+  const SUPABASE_CONFIG = {
+    url: 'https://wffhopjtylmaechroifj.supabase.co',
+    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmZmhvcGp0eWxtYWVjaHJvaWZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0NTY0MDYsImV4cCI6MjEwNzAzMjQwNn0.ZAfmbiuYOM2PKvmtoD90Az3cq3L3vlkYNmSG9LVkCiM'
+  };
+
+  const BACKUPS_DIR = path.join(ROOT, 'data', 'backups');
+  if (!fs.existsSync(BACKUPS_DIR)) {
+    try { fs.mkdirSync(BACKUPS_DIR, { recursive: true }); } catch (e) { }
+  }
+
+  const systemErrors = [];
+  function logSystemError(type, message, details) {
+    const errEntry = {
+      id: 'err_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      timestamp: new Date().toISOString(),
+      type: type || 'SYSTEM_WARNING',
+      message: String(message || 'Unknown error'),
+      details: details ? (typeof details === 'object' ? JSON.stringify(details) : String(details)) : null
+    };
+    systemErrors.unshift(errEntry);
+    if (systemErrors.length > 50) systemErrors.pop();
+    console.error(`⚠️ [BUDDY Sentinel] [${errEntry.type}] ${errEntry.message}`);
+    return errEntry;
+  }
+
+  const supabaseHealth = {
+    connected: false,
+    latencyMs: 0,
+    lastCheck: null,
+    tableExists: false,
+    status: 'initializing',
+    error: null,
+    tableNotice: null
+  };
+
+  async function checkSupabaseHealth() {
+    const t0 = Date.now();
+    try {
+      const res = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/profiles?select=count`, {
+        method: 'GET',
+        headers: {
+          'apikey': SUPABASE_CONFIG.anonKey,
+          'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
+          'Prefer': 'count=exact'
+        },
+        signal: AbortSignal.timeout(6000)
+      });
+
+      const elapsed = Date.now() - t0;
+      if (res.ok) {
+        supabaseHealth.connected = true;
+        supabaseHealth.latencyMs = elapsed;
+        supabaseHealth.lastCheck = new Date().toISOString();
+        supabaseHealth.error = null;
+        supabaseHealth.status = 'healthy';
+      } else {
+        supabaseHealth.connected = false;
+        supabaseHealth.latencyMs = elapsed;
+        supabaseHealth.lastCheck = new Date().toISOString();
+        supabaseHealth.error = `HTTP ${res.status}: ${res.statusText}`;
+        supabaseHealth.status = 'degraded';
+        logSystemError('SUPABASE_HTTP_ERROR', `Supabase profiles check returned HTTP ${res.status}`);
+      }
+
+      // Check if buddy_system_backups table exists
+      try {
+        const tableRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/buddy_system_backups?select=id&limit=1`, {
+          method: 'GET',
+          headers: {
+            'apikey': SUPABASE_CONFIG.anonKey,
+            'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+          },
+          signal: AbortSignal.timeout(6000)
+        });
+        supabaseHealth.tableExists = tableRes.ok;
+        if (!tableRes.ok && tableRes.status === 404) {
+          supabaseHealth.tableNotice = 'Backups table not created yet in Supabase. Run SQL in Supabase dashboard to enable cloud sync.';
+        } else {
+          supabaseHealth.tableNotice = null;
+        }
+      } catch (tblErr) {
+        supabaseHealth.tableExists = false;
+      }
+    } catch (err) {
+      const elapsed = Date.now() - t0;
+      supabaseHealth.connected = false;
+      supabaseHealth.latencyMs = elapsed;
+      supabaseHealth.lastCheck = new Date().toISOString();
+      supabaseHealth.error = err.message || 'Supabase connection timeout';
+      supabaseHealth.status = 'disconnected';
+      logSystemError('SUPABASE_DISCONNECT', err.message || 'Connection failed');
+    }
+    return supabaseHealth;
+  }
+
+  // Periodic health check every 30 seconds
+  checkSupabaseHealth();
+  setInterval(checkSupabaseHealth, 30000);
+
+  function listSystemBackups() {
+    const backups = [];
+    try {
+      if (fs.existsSync(BACKUPS_DIR)) {
+        const files = fs.readdirSync(BACKUPS_DIR)
+          .filter(f => f.startsWith('backup-') && f.endsWith('.json'))
+          .sort()
+          .reverse();
+        for (const f of files) {
+          try {
+            const fullPath = path.join(BACKUPS_DIR, f);
+            const stat = fs.statSync(fullPath);
+            const raw = fs.readFileSync(fullPath, 'utf8');
+            const parsed = JSON.parse(raw);
+            backups.push({
+              id: parsed.id || f.replace('.json', ''),
+              filename: f,
+              backup_type: parsed.backup_type || 'manual',
+              app_version: parsed.app_version || APP_VERSION,
+              created_at: parsed.created_at || stat.mtime.toISOString(),
+              size_bytes: stat.size,
+              summary: parsed.summary || {
+                registered_users_count: (parsed.backup_data?.registered_users || []).length,
+                quizzes_count: (parsed.backup_data?.games_quizzes || []).length
+              }
+            });
+          } catch (e) { }
+        }
+      }
+    } catch (e) {
+      logSystemError('LIST_BACKUPS_ERROR', e.message);
+    }
+    return backups;
+  }
+
+  async function createSystemBackup(backupType, clientSnapshot) {
+    backupType = backupType || 'manual';
+    const ts = new Date().toISOString();
+    const fileTs = Date.now();
+    const backupId = 'bck_' + fileTs;
+
+    let registeredUsers = [];
+    try {
+      registeredUsers = loadRegisteredUsers();
+    } catch (e) {
+      logSystemError('BACKUP_READ_USERS', e.message);
+    }
+
+    let gamesQuizzes = [];
+    try {
+      const quizFile = path.join(ROOT, 'data', 'games_quizzes.json');
+      if (fs.existsSync(quizFile)) {
+        gamesQuizzes = JSON.parse(fs.readFileSync(quizFile, 'utf8') || '[]');
+      }
+    } catch (e) {
+      logSystemError('BACKUP_READ_QUIZZES', e.message);
+    }
+
+    const payloadData = {
+      registered_users: registeredUsers,
+      games_quizzes: gamesQuizzes,
+      client_snapshot: clientSnapshot || null
+    };
+
+    const summary = {
+      registered_users_count: registeredUsers.length,
+      quizzes_count: gamesQuizzes.length,
+      has_client_snapshot: Boolean(clientSnapshot),
+      client_posts_count: (clientSnapshot && Array.isArray(clientSnapshot.posts)) ? clientSnapshot.posts.length : 0,
+      timestamp: ts,
+      app_version: APP_VERSION
+    };
+
+    const backupObject = {
+      id: backupId,
+      backup_type: backupType,
+      app_version: APP_VERSION,
+      created_at: ts,
+      summary,
+      backup_data: payloadData
+    };
+
+    const backupJson = JSON.stringify(backupObject, null, 2);
+    summary.size_bytes = Buffer.byteLength(backupJson, 'utf8');
+
+    // Save locally
+    const fileName = `backup-${fileTs}.json`;
+    const filePath = path.join(BACKUPS_DIR, fileName);
+    fs.writeFileSync(filePath, backupJson, 'utf8');
+
+    // Prune local backups: keep maximum 25
+    try {
+      const files = fs.readdirSync(BACKUPS_DIR)
+        .filter(f => f.startsWith('backup-') && f.endsWith('.json'))
+        .sort()
+        .reverse();
+      if (files.length > 25) {
+        files.slice(25).forEach(f => {
+          try { fs.unlinkSync(path.join(BACKUPS_DIR, f)); } catch (e) { }
+        });
+      }
+    } catch (e) { }
+
+    let supabaseSynced = false;
+    let supabaseError = null;
+
+    // Push to Supabase buddy_system_backups table
+    try {
+      const sbRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/buddy_system_backups`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_CONFIG.anonKey,
+          'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify({
+          backup_type: backupType,
+          app_version: APP_VERSION,
+          backup_data: payloadData,
+          summary,
+          created_by: 'owner',
+          status: 'healthy'
+        }),
+        signal: AbortSignal.timeout(10000)
+      });
+
+      if (sbRes.ok || sbRes.status === 201) {
+        supabaseSynced = true;
+        console.log(`✅ [BUDDY Sentinel] Cloud backup saved to Supabase (ID: ${backupId})`);
+      } else {
+        const errText = await sbRes.text();
+        supabaseError = `Supabase HTTP ${sbRes.status}: ${errText.slice(0, 150)}`;
+        if (sbRes.status === 404) {
+          logSystemError('BACKUP_SUPABASE_TABLE_404', 'Table buddy_system_backups not found. Run SQL in Supabase dashboard to enable cloud sync.');
+        } else {
+          logSystemError('BACKUP_SUPABASE_ERROR', supabaseError);
+        }
+      }
+    } catch (err) {
+      supabaseError = err.message;
+      logSystemError('BACKUP_SUPABASE_NETWORK_FAIL', err.message);
+    }
+
+    return {
+      id: backupId,
+      filename: fileName,
+      created_at: ts,
+      summary,
+      supabase_synced: supabaseSynced,
+      supabase_error: supabaseError
+    };
+  }
+
+  function restoreSystemBackup(backupId) {
+    let targetFile = null;
+    if (backupId.endsWith('.json')) {
+      targetFile = path.join(BACKUPS_DIR, backupId);
+    } else {
+      const files = fs.readdirSync(BACKUPS_DIR).filter(f => f.includes(backupId));
+      if (files.length > 0) targetFile = path.join(BACKUPS_DIR, files[0]);
+    }
+
+    if (!targetFile || !fs.existsSync(targetFile)) {
+      throw new Error('Backup file not found: ' + backupId);
+    }
+
+    const data = JSON.parse(fs.readFileSync(targetFile, 'utf8'));
+    const backupData = data.backup_data || {};
+
+    if (backupData.registered_users && Array.isArray(backupData.registered_users)) {
+      saveRegisteredUsers(backupData.registered_users);
+    }
+
+    if (backupData.games_quizzes && Array.isArray(backupData.games_quizzes)) {
+      const quizFile = path.join(ROOT, 'data', 'games_quizzes.json');
+      fs.writeFileSync(quizFile, JSON.stringify(backupData.games_quizzes, null, 2), 'utf8');
+    }
+
+    return {
+      success: true,
+      restored_backup_id: data.id,
+      restored_at: new Date().toISOString(),
+      restored_summary: data.summary,
+      client_snapshot: backupData.client_snapshot || null
+    };
+  }
+
+  let autoBackupTimer = null;
+  function scheduleAutoBackup(reason, clientSnapshot) {
+    clearTimeout(autoBackupTimer);
+    autoBackupTimer = setTimeout(() => {
+      createSystemBackup(reason || 'update_event', clientSnapshot).catch(e => {
+        logSystemError('AUTO_BACKUP_FAIL', e.message);
+      });
+    }, 4000);
+  }
+
+  // ── SENTINEL HEALTH & BACKUP API ENDPOINTS ──
+
+  // GET /api/system/health
+  if (reqPath === '/api/system/health') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    const backups = listSystemBackups();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({
+      success: true,
+      server: {
+        status: 'online',
+        version: APP_VERSION,
+        uptime_seconds: Math.floor(process.uptime()),
+        timestamp: new Date().toISOString(),
+        node_version: process.version,
+        platform: process.platform,
+        memory: process.memoryUsage()
+      },
+      supabase: supabaseHealth,
+      backups: {
+        total_count: backups.length,
+        latest: backups[0] || null,
+        auto_backup_enabled: true
+      },
+      errors: {
+        count: systemErrors.length,
+        recent: systemErrors.slice(0, 15)
+      }
+    }));
+  }
+
+  // GET /api/system/backups
+  if (reqPath === '/api/system/backups') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    const backups = listSystemBackups();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({
+      success: true,
+      backups,
+      supabase_table_active: supabaseHealth.tableExists
+    }));
+  }
+
+  // POST /api/system/backups/create
+  if (reqPath === '/api/system/backups/create') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    getRequestBody(req, async (err, body) => {
+      try {
+        const type = (body && body.backup_type) ? body.backup_type : 'manual';
+        const clientSnapshot = (body && body.client_snapshot) ? body.client_snapshot : null;
+        const result = await createSystemBackup(type, clientSnapshot);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: true, backup: result }));
+      } catch (createErr) {
+        logSystemError('BACKUP_CREATE_ERROR', createErr.message);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: createErr.message }));
+      }
+    });
+    return;
+  }
+
+  // GET /api/system/backups/download?id=...
+  if (reqPath === '/api/system/backups/download') {
+    const fileId = parsedUrl.searchParams.get('id');
+    if (!fileId) {
+      res.writeHead(400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      return res.end(JSON.stringify({ success: false, error: 'Missing backup id' }));
+    }
+    const cleanId = path.basename(fileId.endsWith('.json') ? fileId : `${fileId}.json`);
+    const fullPath = path.join(BACKUPS_DIR, cleanId);
+    if (!fs.existsSync(fullPath)) {
+      res.writeHead(404, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      return res.end(JSON.stringify({ success: false, error: 'Backup file not found' }));
+    }
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Content-Disposition': `attachment; filename="${cleanId}"`,
+      'Access-Control-Allow-Origin': '*'
+    });
+    const stream = fs.createReadStream(fullPath);
+    return stream.pipe(res);
+  }
+
+  // POST /api/system/backups/restore
+  if (reqPath === '/api/system/backups/restore') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    getRequestBody(req, (err, body) => {
+      try {
+        if (!body || !body.id) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Missing backup id' }));
+        }
+        const restoreResult = restoreSystemBackup(body.id);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: true, result: restoreResult }));
+      } catch (rstErr) {
+        logSystemError('RESTORE_ERROR', rstErr.message);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: rstErr.message }));
+      }
+    });
+    return;
+  }
+
+  // POST /api/system/errors/clear
+  if (reqPath === '/api/system/errors/clear') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    systemErrors.length = 0;
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ success: true, message: 'Error log cleared' }));
+  }
+
+
   // ── REGISTERED USERS REGISTRY API (Cross-Device Search & Sync) ──
   const USERS_REGISTRY_FILE = path.join(__dirname, 'data', 'registered-users.json');
   function loadRegisteredUsers() {
