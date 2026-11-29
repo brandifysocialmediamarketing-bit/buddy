@@ -290,11 +290,18 @@
   function _renderProfileView(user) {
     if (!user) return;
     const me = _getCurrentUser();
-    const isMe = user.id === me.id;
-    const posts = _getPosts(user.id);
-    const followStatus = _isFollowing(user.id);
-    const isAcceptedFollower = followStatus === 'following' || isMe;
-    const isLockedPrivate = user.is_private && !isAcceptedFollower;
+    const cleanUserUname = (user.username || '').replace(/^@/, '').toLowerCase();
+    const cleanMeUname = (me.username || '').replace(/^@/, '').toLowerCase();
+    const isMe = Boolean(user.id === me.id || (cleanUserUname && cleanUserUname === cleanMeUname));
+    const posts = _getPosts(user.id, user.username);
+    const followers = _getFollowers(user);
+    const following = _getFollowing(user);
+    const isFollowingTarget = _isFollowing(me, user);
+    const isAcceptedFollower = isFollowingTarget || isMe;
+    const isLockedPrivate = Boolean(user.is_private && !isAcceptedFollower);
+
+    // Sync social graph in background
+    _syncUserSocial(cleanUserUname || user.id);
 
     // 1. Top Bar
     const usernameEl = document.getElementById('ipn-username');
@@ -323,12 +330,6 @@
     const headerContainer = document.getElementById('insta-profile-header-container');
     if (headerContainer) {
       const initial = (user.name || user.username || 'U').charAt(0).toUpperCase();
-      const followersCount = (user.followers && Array.isArray(user.followers)) 
-        ? user.followers.length 
-        : (followStatus === 'following' ? 1 : 0);
-      const followingCount = (user.following && Array.isArray(user.following)) 
-        ? user.following.length 
-        : 0;
 
       headerContainer.innerHTML = `
         <div class="iph-top-row">
@@ -353,18 +354,18 @@
             </div>
           </div>
 
-          <!-- Stats Row: Posts | Followers | Following -->
+          <!-- Stats Row: Posts | Followers | Following (Instagram Interactive Click) -->
           <div class="iph-stats-row">
-            <div class="iph-stat-box">
+            <div class="iph-stat-box" onclick="ProfileManager.scrollToPosts()" title="View posts" role="button" tabindex="0">
               <span class="iph-stat-num">${posts.length}</span>
               <span class="iph-stat-lbl">posts</span>
             </div>
-            <div class="iph-stat-box">
-              <span class="iph-stat-num">${followersCount}</span>
+            <div class="iph-stat-box" onclick="ProfileManager.openFollowersModal('${user.username || user.id}')" title="View followers" role="button" tabindex="0">
+              <span class="iph-stat-num">${followers.length}</span>
               <span class="iph-stat-lbl">followers</span>
             </div>
-            <div class="iph-stat-box">
-              <span class="iph-stat-num">${followingCount}</span>
+            <div class="iph-stat-box" onclick="ProfileManager.openFollowingModal('${user.username || user.id}')" title="View following" role="button" tabindex="0">
+              <span class="iph-stat-num">${following.length}</span>
               <span class="iph-stat-lbl">following</span>
             </div>
           </div>
@@ -394,8 +395,8 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
             </button>
           ` : `
-            <button type="button" class="iph-btn-primary ${followStatus ? 'following' : ''}" id="iph-btn-follow" onclick="ProfileManager.toggleFollow('${user.id}')">
-              ${followStatus === 'following' ? 'Following' : (followStatus === 'requested' ? 'Requested ⏳' : 'Follow')}
+            <button type="button" class="iph-btn-primary ${isFollowingTarget ? 'following' : ''}" id="iph-btn-follow" onclick="${isFollowingTarget ? `ProfileManager.confirmUnfollow('${user.username || user.id}')` : `ProfileManager.toggleFollow('${user.username || user.id}')`}">
+              ${isFollowingTarget ? 'Following ▾' : 'Follow'}
             </button>
             <button type="button" class="iph-btn-secondary" onclick="ProfileManager.messageUser('${user.id}')">Message 💌</button>
             <button type="button" class="iph-btn-icon" onclick="ProfileManager.shareProfile()">
@@ -411,6 +412,7 @@
 
     // 4. Content Grid (3-Col Posts / Reels or Private Lock)
     _renderContentGrid(user, isLockedPrivate);
+  }
   }
 
   // ── Render Story Highlights ──
