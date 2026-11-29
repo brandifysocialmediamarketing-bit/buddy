@@ -1140,11 +1140,28 @@ const ChatManager = (() => {
           <span>Forwarded</span>
         </div>` : '';
 
+      if (!msg.replyTo && msg.body && typeof msg.body === 'string' && msg.body.startsWith('[[reply:')) {
+        const parsed = _parseMessageBody(msg.body);
+        msg.body = parsed.body;
+        msg.replyTo = parsed.replyTo;
+      }
+
+      let quotedReplyHtml = '';
+      if (msg.replyTo && msg.replyTo.text) {
+        quotedReplyHtml = `
+          <div class="msg-quoted-reply" onclick="ChatManager.scrollToMessage('${msg.replyTo.id}')" title="Jump to original message">
+            <span class="mqr-author">${_esc(msg.replyTo.senderName || 'Replied message')}</span>
+            <span class="mqr-snippet">${_esc(msg.replyTo.text)}</span>
+          </div>
+        `;
+      }
+
       wrap.innerHTML = `
         ${senderHeaderHtml}
         <div class="msg-row-wrap">
           <div class="msg-inner">
             ${fwdBadge}
+            ${quotedReplyHtml}
             ${content}
             ${reactionsHtml}
             <div class="msg-meta">
@@ -1156,6 +1173,12 @@ const ChatManager = (() => {
               <button class="reaction-bar-btn" data-emoji="😮">😮</button>
               <button class="reaction-bar-btn" data-emoji="😢">😢</button>
               <button class="reaction-bar-btn" data-emoji="👏">👏</button>
+              <button class="reaction-bar-btn reply-btn" data-msg-id="${msg.id}" title="Reply ↩️">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="9 17 4 12 9 7"/>
+                  <path d="M20 18v-2a4 4 0 0 0-4-4H4"/>
+                </svg>
+              </button>
               <button class="reaction-bar-btn forward-btn" data-msg-id="${msg.id}" title="Share / Forward ✈️">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <line x1="22" y1="2" x2="11" y2="13"/>
