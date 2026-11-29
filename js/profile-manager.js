@@ -1029,19 +1029,22 @@
       const initial = (u.name || u.username || 'U').charAt(0).toUpperCase();
 
       let actionBtnHtml = '';
+      const encodedUser = encodeURIComponent(JSON.stringify(u));
       if (isTargetMe) {
         if (currentSocialModalTab === 'followers') {
-          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-remove" onclick="ProfileManager.removeFollower('${u.username || u.id}')">Remove</button>`;
+          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-remove" onclick="ProfileManager.openRemoveFollowerSheet(decodeURIComponent('${encodedUser}'))">Remove</button>`;
         } else {
-          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.confirmUnfollow('${u.username || u.id}')">Following</button>`;
+          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.openUnfollowSheet(decodeURIComponent('${encodedUser}'), this)">Following</button>`;
         }
       } else {
         if (isThisUserMe) {
           actionBtnHtml = `<span style="font-size:12.5px;color:#8E8E93;padding:6px 12px;font-weight:600;">You</span>`;
         } else if (amIFollowingThisUser) {
-          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.confirmUnfollow('${u.username || u.id}')">Following</button>`;
+          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.openUnfollowSheet(decodeURIComponent('${encodedUser}'), this)">Following</button>`;
         } else {
-          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-follow" onclick="ProfileManager.toggleFollow('${u.username || u.id}')">Follow</button>`;
+          const targetFollowsMe = _isFollowing(u, me);
+          const followLabel = targetFollowsMe ? 'Follow Back' : 'Follow';
+          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-follow" onclick="ProfileManager.toggleFollow(decodeURIComponent('${encodedUser}'), this)">${followLabel}</button>`;
         }
       }
 
