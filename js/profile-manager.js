@@ -432,8 +432,8 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
             </button>
           ` : `
-            <button type="button" class="iph-btn-primary ${isFollowingTarget ? 'following' : ''}" id="iph-btn-follow" onclick="${isFollowingTarget ? `ProfileManager.confirmUnfollow('${user.username || user.id}')` : `ProfileManager.toggleFollow('${user.username || user.id}')`}">
-              ${isFollowingTarget ? 'Following ▾' : 'Follow'}
+            <button type="button" class="iph-btn-primary ${isFollowingTarget ? 'following' : ''}" id="iph-btn-follow" onclick="${isFollowingTarget ? `ProfileManager.openUnfollowSheet('${user.username || user.id}')` : `ProfileManager.toggleFollow('${user.username || user.id}')`}">
+              ${isFollowingTarget ? 'Following ▾' : (_isFollowing(user, me) ? 'Follow Back' : 'Follow')}
             </button>
             <button type="button" class="iph-btn-secondary" onclick="ProfileManager.messageUser('${user.id}')">Message 💌</button>
             <button type="button" class="iph-btn-icon" onclick="ProfileManager.shareProfile()">
