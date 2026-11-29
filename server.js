@@ -1294,6 +1294,53 @@ function handleRequest(req, res) {
     }));
   }
 
+  // ── PRESENCE HEARTBEAT (POST /api/presence/heartbeat) ──
+  if (reqPath === '/api/presence/heartbeat') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      try {
+        const payload = JSON.parse(body || '{}');
+        const now = Date.now();
+        const uid = payload.userId ? String(payload.userId).toLowerCase().trim() : '';
+        const uname = payload.username ? String(payload.username).replace(/^@/, '').toLowerCase().trim() : '';
+        if (uid) LIVE_ONLINE_USERS.set(uid, { lastSeen: now, userId: payload.userId, username: payload.username });
+        if (uname) LIVE_ONLINE_USERS.set(uname, { lastSeen: now, userId: payload.userId, username: payload.username });
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: true, count: LIVE_ONLINE_USERS.size }));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: e.message }));
+      }
+    });
+    return;
+  }
+
+  // ── GET LIVE ONLINE USERS (GET /api/presence) ──
+  if (reqPath === '/api/presence') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    const now = Date.now();
+    const onlineList = [];
+    for (const [key, val] of LIVE_ONLINE_USERS.entries()) {
+      if (now - val.lastSeen <= 35000) {
+        onlineList.push(key);
+      }
+    }
+
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ success: true, online: onlineList }));
+  }
+
   // 1. Resolve Image API endpoint (Resolves pin.it, Pinterest, Unsplash, Google URLs)
   if (reqPath === '/api/resolve-image') {
     const targetUrl = parsedUrl.searchParams.get('url');
