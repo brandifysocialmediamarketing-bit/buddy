@@ -2592,6 +2592,74 @@ const ChatManager = (() => {
 
       listEl.appendChild(row);
     });
+
+    // Also search registered BUDDY users if search query entered
+    if (q.length >= 1 && window.BuddySupabase && typeof window.BuddySupabase.searchProfiles === 'function') {
+      BuddySupabase.searchProfiles(q).then(rawUsers => {
+        if (Array.isArray(rawUsers)) {
+          rawUsers.forEach(u => {
+            const alreadyIn = available.some(c => c.userId === u.id || (c.username && c.username.replace(/^@/, '').toLowerCase() === (u.username || '').replace(/^@/, '').toLowerCase()));
+            if (!alreadyIn) {
+              const uRow = document.createElement('div');
+              uRow.className = 'insta-contact-row';
+              const uName = u.full_name || u.username || 'User';
+              const uHandle = '@' + (u.username || '').replace(/^@/, '');
+              const isSent = _sentTargetIds.has(u.id);
+              uRow.innerHTML = `
+                <div class="insta-contact-left">
+                  <div class="insta-contact-avatar" style="background:${u.avatar_color || '#6366F1'}">
+                    ${_initials(uName)}
+                  </div>
+                  <div class="insta-contact-meta">
+                    <div class="insta-contact-name">${_esc(uName)}</div>
+                    <div class="insta-contact-uname">${_esc(uHandle)}</div>
+                  </div>
+                </div>
+                <button type="button" class="insta-send-btn ${isSent ? 'is-sent' : ''}" data-conv-id="${u.id}">
+                  ${isSent ? 'Sent ✓' : 'Send'}
+                </button>
+              `;
+              const btn = uRow.querySelector('.insta-send-btn');
+              if (btn) {
+                btn.addEventListener('click', async (e) => {
+                  e.stopPropagation();
+                  if (_sentTargetIds.has(u.id)) return;
+                  await _sendForwardToUser(u, btn);
+                });
+              }
+              listEl.appendChild(uRow);
+            }
+          });
+        }
+      }).catch(e => {});
+    }
+  }
+
+  async function _sendForwardToUser(targetUser, btnEl = null) {
+    if (!_msgToForward || !targetUser) return;
+    _sentTargetIds.add(targetUser.id);
+    if (btnEl) {
+      btnEl.textContent = 'Sent ✓';
+      btnEl.classList.add('is-sent');
+    }
+
+    let targetConv = conversations.find(c => c.userId === targetUser.id || c.id === 'c_' + targetUser.id);
+    if (!targetConv) {
+      targetConv = {
+        id: 'c_' + targetUser.id,
+        userId: targetUser.id,
+        name: targetUser.full_name || targetUser.name || targetUser.username,
+        username: '@' + (targetUser.username || '').replace(/^@/, ''),
+        color: targetUser.avatar_color || '#6366F1',
+        status: 'Active now',
+        messages: [],
+        unread: 0,
+        pinned: false,
+        isRequest: false
+      };
+      conversations.push(targetConv);
+    }
+    _sendForwardToConversation(targetConv.id, btnEl);
   }
 
   function _sendForwardToConversation(targetConvId, btnEl = null) {
