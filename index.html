@@ -592,6 +592,21 @@
         <div class="messages-area" id="messages-area" role="log" aria-live="polite"></div>
 
         <footer class="composer">
+          <!-- INSTAGRAM-STYLE REPLY PREVIEW BAR -->
+          <div class="reply-preview-bar hidden" id="reply-preview-bar">
+            <div class="rpb-left-accent"></div>
+            <div class="rpb-content">
+              <div class="rpb-author">Replying to <span id="rpb-user-name">User</span></div>
+              <div class="rpb-snippet" id="rpb-msg-snippet">Message preview...</div>
+            </div>
+            <button type="button" class="rpb-close-btn" id="rpb-close-btn" onclick="ChatManager.cancelReply()" aria-label="Cancel reply">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="18" y1="6" x2="6" y2="18"/>
+                <line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
+
           <div class="attach-menu hidden" id="attach-menu">
             <button class="attach-opt" id="attach-photo-btn">
               <span class="attach-opt-icon photo-opt-icon">
