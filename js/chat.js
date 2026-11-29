@@ -2748,37 +2748,25 @@ const ChatManager = (() => {
     }
 
     // Universal Mobile Viewport & Virtual Keyboard Handler (iOS, Android, Tablets, Desktop)
-    let _lastVpHeight = 0;
     function syncMobileViewport() {
       if (!document.body.classList.contains('chat-open')) return;
+      if (window.BuddyAdaptive?.recompute) {
+        window.BuddyAdaptive.recompute();
+      }
 
-      const vp = window.visualViewport;
-      if (!vp) return;
-
-      const h = Math.round(vp.height);
-      const isKeyboard = (document.activeElement === msgInp) ||
-        (h < (window.screen.height - 120)) ||
-        (window.innerHeight < (window.screen.height - 120));
-
-      document.body.classList.toggle('keyboard-visible', isKeyboard);
-      document.documentElement.style.setProperty('--app-height', `${h}px`);
-
-      // Keep window scroll pinned at 0 so iOS Safari never pushes the chat header & messages off-screen
+      // Keep window scroll pinned at 0 so iOS Safari never pushes the chat header off-screen
       if (window.scrollY !== 0 || window.pageYOffset !== 0) {
         window.scrollTo(0, 0);
       }
       if (document.body.scrollTop !== 0) document.body.scrollTop = 0;
       if (document.documentElement.scrollTop !== 0) document.documentElement.scrollTop = 0;
 
-      // Only scroll to bottom when viewport size actually changes (keyboard opens/closes)
-      if (Math.abs(h - _lastVpHeight) > 25) {
-        _lastVpHeight = h;
-        _scrollToBottom(false);
-      }
+      _scrollToBottom(false);
     }
 
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', syncMobileViewport);
+      window.visualViewport.addEventListener('scroll', syncMobileViewport);
     }
     window.addEventListener('resize', () => {
       if (window.innerWidth >= 900 && conversations.length > 0 && !activeConvId) {
@@ -2801,12 +2789,12 @@ const ChatManager = (() => {
     if (msgInp) {
       msgInp.addEventListener('focus', () => {
         document.body.classList.add('keyboard-visible');
+        document.documentElement.dataset.keyboard = 'open';
         syncMobileViewport();
+        [50, 150, 300].forEach(delay => setTimeout(syncMobileViewport, delay));
       });
       msgInp.addEventListener('blur', () => {
         setTimeout(() => {
-          document.body.classList.remove('keyboard-visible');
-          document.documentElement.style.removeProperty('--app-height');
           syncMobileViewport();
         }, 120);
       });
