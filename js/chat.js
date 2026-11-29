@@ -218,13 +218,15 @@ const ChatManager = (() => {
 
     if (!conv.messages) conv.messages = [];
     if (!conv.messages.some(existing => existing.id === m.id)) {
+      const parsed = _parseMessageBody(m.body);
       conv.messages.push({
         id: m.id,
         from: 'them',
         type: m.type || 'text',
-        body: m.body || '',
+        body: parsed.body,
         media: m.media_url,
         duration: m.duration,
+        replyTo: parsed.replyTo || undefined,
         time: timeStr,
         seen: (activeConvId === conv.id),
         reactions: []
