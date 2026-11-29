@@ -631,14 +631,56 @@
   let currentSocialModalUserKey = null;
   let currentSocialModalTab = 'followers';
   let currentSocialSearchTerm = '';
+  let pendingUnfollowTarget = null;
+  let pendingUnfollowButtonEl = null;
+  let pendingRemoveFollowerTarget = null;
 
-  async function toggleFollow(targetUserKey) {
+  function _resolveTargetUser(targetUserOrKey) {
+    if (!targetUserOrKey) return currentViewedUserData || null;
+    if (typeof targetUserOrKey === 'object' && targetUserOrKey !== null) {
+      return targetUserOrKey;
+    }
+    if (typeof targetUserOrKey === 'string') {
+      const trimmed = targetUserOrKey.trim();
+      if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (parsed && (parsed.id || parsed.username)) return parsed;
+        } catch (e) {}
+      }
+    }
+    const key = _normalizeUserKey(targetUserOrKey);
+    // 1. Check currentViewedUserData if matching key
+    if (currentViewedUserData && _normalizeUserKey(currentViewedUserData) === key) {
+      return currentViewedUserData;
+    }
+    // 2. Search social graph
+    const graph = _getSocialGraph();
+    for (const list of Object.values(graph.following || {})) {
+      const found = list.find(u => _normalizeUserKey(u) === key);
+      if (found) return found;
+    }
+    for (const list of Object.values(graph.followers || {})) {
+      const found = list.find(u => _normalizeUserKey(u) === key);
+      if (found) return found;
+    }
+    return {
+      id: key,
+      username: key,
+      name: key,
+      avatar: '',
+      avatar_color: '#6366F1'
+    };
+  }
+
+  async function toggleFollow(targetUserOrKey, btnEl = null) {
     const me = _getCurrentUser();
     const meKey = _normalizeUserKey(me);
-    const targetKey = _normalizeUserKey(targetUserKey);
+    const targetUser = _resolveTargetUser(targetUserOrKey);
+    if (!targetUser) return;
+    const targetKey = _normalizeUserKey(targetUser);
     if (!targetKey || meKey === targetKey) return;
 
-    const targetUser = currentViewedUserData || { id: targetKey, username: targetKey, name: targetKey };
     const graph = _getSocialGraph();
     graph.following[meKey] = graph.following[meKey] || [];
     graph.followers[targetKey] = graph.followers[targetKey] || [];
@@ -692,22 +734,67 @@
     }
 
     if (window.showToast) window.showToast(`✅ Following @${targetClean.username}`);
+
+    if (btnEl) {
+      btnEl.className = 'isl-btn-action isl-btn-following';
+      btnEl.textContent = 'Following';
+      const encoded = encodeURIComponent(JSON.stringify(targetClean));
+      btnEl.onclick = (e) => {
+        e.stopPropagation();
+        openUnfollowSheet(decodeURIComponent(encoded), btnEl);
+      };
+    }
+
     _renderProfileView(currentViewedUserData || me);
     if (currentSocialModalUserKey) {
-      _renderSocialListModalContent();
+      _renderSocialListRowsOnly();
     }
   }
 
-  function confirmUnfollow(targetUserKey) {
+  // ── Instagram Unfollow Action Sheet ──
+  function openUnfollowSheet(targetUserOrKey, btnEl = null) {
+    const targetUser = _resolveTargetUser(targetUserOrKey);
+    if (!targetUser) return;
+    pendingUnfollowTarget = targetUser;
+    pendingUnfollowButtonEl = btnEl;
+
+    const overlay = document.getElementById('insta-unfollow-overlay');
+    const avatarEl = document.getElementById('ius-avatar');
+    const usernameEl = document.getElementById('ius-username');
+    if (!overlay) return;
+
+    const uname = (targetUser.username || targetUser.name || 'user').replace(/^@/, '');
+    if (usernameEl) usernameEl.textContent = `@${uname}`;
+
+    if (avatarEl) {
+      avatarEl.style.backgroundColor = targetUser.avatar_color || '#6366F1';
+      if (targetUser.avatar) {
+        avatarEl.innerHTML = `<img src="${targetUser.avatar}" alt="${_escapeHtml(uname)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+      } else {
+        avatarEl.textContent = (uname || 'U').charAt(0).toUpperCase();
+      }
+    }
+
+    overlay.classList.remove('hidden');
+  }
+
+  function closeUnfollowSheet() {
+    const overlay = document.getElementById('insta-unfollow-overlay');
+    if (overlay) overlay.classList.add('hidden');
+    pendingUnfollowTarget = null;
+    pendingUnfollowButtonEl = null;
+  }
+
+  async function executeUnfollow() {
+    if (!pendingUnfollowTarget) return;
+    const targetUser = pendingUnfollowTarget;
+    const btnEl = pendingUnfollowButtonEl;
+    closeUnfollowSheet();
+
     const me = _getCurrentUser();
     const meKey = _normalizeUserKey(me);
-    const targetKey = _normalizeUserKey(targetUserKey);
-    const targetUser = currentViewedUserData || { id: targetKey, username: targetKey, name: targetKey };
-    const uname = (targetUser.username || targetKey).replace(/^@/, '');
-
-    if (!confirm(`Unfollow @${uname}? Their posts will no longer appear on your feed.`)) {
-      return;
-    }
+    const targetKey = _normalizeUserKey(targetUser);
+    const uname = (targetUser.username || targetUser.name || targetKey).replace(/^@/, '');
 
     const graph = _getSocialGraph();
     graph.following[meKey] = (graph.following[meKey] || []).filter(u => _normalizeUserKey(u) !== targetKey);
@@ -721,21 +808,77 @@
     }).catch(() => {});
 
     if (window.showToast) window.showToast(`Unfollowed @${uname}`);
-    _renderProfileView(currentViewedUserData || me);
+
+    if (btnEl) {
+      btnEl.className = 'isl-btn-action isl-btn-follow';
+      const doesTargetFollowMe = _isFollowing(targetUser, me);
+      btnEl.textContent = doesTargetFollowMe ? 'Follow Back' : 'Follow';
+      const encoded = encodeURIComponent(JSON.stringify(targetUser));
+      btnEl.onclick = (e) => {
+        e.stopPropagation();
+        toggleFollow(decodeURIComponent(encoded), btnEl);
+      };
+    }
+
+    if (currentViewedUserData) {
+      _renderProfileView(currentViewedUserData);
+    } else {
+      _renderProfileView(me);
+    }
+
     if (currentSocialModalUserKey) {
-      _renderSocialListModalContent();
+      _renderSocialListRowsOnly();
     }
   }
 
-  function removeFollower(followerUserKey) {
+  // Alias for backward-compat
+  function confirmUnfollow(targetUserKey) {
+    openUnfollowSheet(targetUserKey);
+  }
+
+  // ── Instagram Remove Follower Sheet ──
+  function openRemoveFollowerSheet(targetUserOrKey) {
+    const targetUser = _resolveTargetUser(targetUserOrKey);
+    if (!targetUser) return;
+    pendingRemoveFollowerTarget = targetUser;
+
+    const overlay = document.getElementById('insta-remove-follower-overlay');
+    const avatarEl = document.getElementById('ius-remove-avatar');
+    const descEl = document.getElementById('ius-remove-desc');
+    if (!overlay) return;
+
+    const uname = (targetUser.username || targetUser.name || 'user').replace(/^@/, '');
+    if (descEl) {
+      descEl.textContent = `Instagram won't tell @${uname} that they were removed from your followers.`;
+    }
+
+    if (avatarEl) {
+      avatarEl.style.backgroundColor = targetUser.avatar_color || '#6366F1';
+      if (targetUser.avatar) {
+        avatarEl.innerHTML = `<img src="${targetUser.avatar}" alt="${_escapeHtml(uname)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+      } else {
+        avatarEl.textContent = (uname || 'U').charAt(0).toUpperCase();
+      }
+    }
+
+    overlay.classList.remove('hidden');
+  }
+
+  function closeRemoveFollowerSheet() {
+    const overlay = document.getElementById('insta-remove-follower-overlay');
+    if (overlay) overlay.classList.add('hidden');
+    pendingRemoveFollowerTarget = null;
+  }
+
+  async function executeRemoveFollower() {
+    if (!pendingRemoveFollowerTarget) return;
+    const targetUser = pendingRemoveFollowerTarget;
+    closeRemoveFollowerSheet();
+
     const me = _getCurrentUser();
     const meKey = _normalizeUserKey(me);
-    const fKey = _normalizeUserKey(followerUserKey);
-    const uname = fKey.replace(/^@/, '');
-
-    if (!confirm(`Remove @${uname} from your followers? They won't be notified.`)) {
-      return;
-    }
+    const fKey = _normalizeUserKey(targetUser);
+    const uname = (targetUser.username || targetUser.name || fKey).replace(/^@/, '');
 
     const graph = _getSocialGraph();
     graph.followers[meKey] = (graph.followers[meKey] || []).filter(u => _normalizeUserKey(u) !== fKey);
@@ -755,8 +898,13 @@
     if (window.showToast) window.showToast(`Removed @${uname}`);
     _renderProfileView(me);
     if (currentSocialModalUserKey) {
-      _renderSocialListModalContent();
+      _renderSocialListRowsOnly();
     }
+  }
+
+  // Alias for backward-compat
+  function removeFollower(followerUserKey) {
+    openRemoveFollowerSheet(followerUserKey);
   }
 
   // ── Instagram Followers / Following Modal ──
