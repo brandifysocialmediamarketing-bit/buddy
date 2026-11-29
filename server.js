@@ -601,6 +601,40 @@ function saveRegisteredUsers(users) {
   } catch (e) { }
 }
 
+// ── SOCIAL GRAPH: FOLLOWERS & FOLLOWING PERSISTENCE ──
+const SOCIAL_GRAPH_FILE = path.join(ROOT, 'data', 'social-graph.json');
+function loadSocialGraph() {
+  try {
+    if (fs.existsSync(SOCIAL_GRAPH_FILE)) {
+      const data = JSON.parse(fs.readFileSync(SOCIAL_GRAPH_FILE, 'utf8'));
+      if (data && typeof data === 'object') {
+        data.followers = data.followers || {};
+        data.following = data.following || {};
+        return data;
+      }
+    }
+  } catch (e) { }
+  return { followers: {}, following: {} };
+}
+
+function saveSocialGraph(graph) {
+  try {
+    const dir = path.dirname(SOCIAL_GRAPH_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(SOCIAL_GRAPH_FILE, JSON.stringify(graph, null, 2), 'utf8');
+    if (typeof scheduleAutoBackup === 'function') {
+      scheduleAutoBackup('social_graph_update');
+    }
+  } catch (e) { }
+}
+
+function getCleanUserKey(u) {
+  if (!u) return '';
+  if (typeof u === 'string') return u.replace(/^@/, '').toLowerCase().trim();
+  const uname = (u.username || '').replace(/^@/, '').toLowerCase().trim();
+  return uname || String(u.id || '').toLowerCase().trim();
+}
+
 // ── BUDDY SENTINEL: BACKUP & SYSTEM HEALTH MONITOR ──
 const SUPABASE_CONFIG = {
   url: 'https://wffhopjtylmaechroifj.supabase.co',
