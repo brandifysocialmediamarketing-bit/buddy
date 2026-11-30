@@ -646,6 +646,20 @@ function getCleanUserKey(u) {
   return uname || String(u.id || '').toLowerCase().trim();
 }
 
+function isUserMatch(u1, u2) {
+  if (!u1 || !u2) return false;
+  const k1 = getCleanUserKey(u1);
+  const k2 = getCleanUserKey(u2);
+  if (k1 && k2 && k1 === k2) return true;
+  const id1 = String(u1.id || '').toLowerCase().trim();
+  const id2 = String(u2.id || '').toLowerCase().trim();
+  if (id1 && id2 && id1 === id2) return true;
+  const un1 = String(u1.username || '').replace(/^@/, '').toLowerCase().trim();
+  const un2 = String(u2.username || '').replace(/^@/, '').toLowerCase().trim();
+  if (un1 && un2 && un1 === un2) return true;
+  return false;
+}
+
 // ── BUDDY SENTINEL: BACKUP & SYSTEM HEALTH MONITOR ──
 const SUPABASE_CONFIG = {
   url: 'https://wffhopjtylmaechroifj.supabase.co',

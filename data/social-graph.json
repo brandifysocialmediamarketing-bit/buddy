@@ -1,16 +1,6 @@
 {
   "followers": {
-    "keval_desai": [
-      {
-        "id": "usr_keyur_007",
-        "name": "Keyur",
-        "username": "keyur_007",
-        "avatar": "",
-        "avatar_color": "#F43F5E",
-        "is_verified": true,
-        "followed_at": 1795945234305
-      }
-    ],
+    "keval_desai": [],
     "keyur_007": [],
     "buddy_ai": [
       {
@@ -34,15 +24,6 @@
         "avatar_color": "linear-gradient(135deg, #6366F1 0%, #EC4899 100%)",
         "is_verified": false,
         "followed_at": 1795948814515
-      },
-      {
-        "id": "usr_kevaldesai",
-        "name": "Keval Desai",
-        "username": "keval_desai",
-        "avatar": "",
-        "avatar_color": "#10B981",
-        "is_verified": true,
-        "followed_at": 1795945234305
       }
     ]
   }
