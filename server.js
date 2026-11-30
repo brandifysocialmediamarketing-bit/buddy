@@ -1172,8 +1172,18 @@ function handleRequest(req, res) {
         return res.end(JSON.stringify({ success: false, error: 'Invalid user payload' }));
       }
 
+      const cleanUname = (payload.username || '').replace(/^@/, '').toLowerCase().trim();
+      const FAKE_BUDDY_IDS = new Set([
+        'usr_kevaldesai', 'usr_keyur', 'usr_brandify',
+        'buddy_ananya', 'buddy_rohan', 'buddy_dev', 'buddy_simran',
+        'dev-kapoor', 'ananya-sharma', 'rohan-meera', 'aarav-patel'
+      ]);
+      if (FAKE_BUDDY_IDS.has(payload.id) || FAKE_BUDDY_IDS.has(cleanUname)) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: 'Fake/dummy accounts are disallowed' }));
+      }
+
       const allUsers = loadRegisteredUsers();
-      const cleanUname = (payload.username || '').replace(/^@/, '').toLowerCase();
       const existingIdx = allUsers.findIndex(u =>
         (payload.id && u.id === payload.id) ||
         (cleanUname && (u.username || '').replace(/^@/, '').toLowerCase() === cleanUname) ||
