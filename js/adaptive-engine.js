@@ -25,15 +25,20 @@
       const offsetTop = vv ? vv.offsetTop : 0;
       const bottomInset = Math.max(0, innerH - (offsetTop + vh));
 
-      const msgInp = document.getElementById('message-input');
-      const isInputFocused = Boolean(document.activeElement && (
-        document.activeElement === msgInp ||
-        document.activeElement.tagName === 'INPUT' ||
-        document.activeElement.tagName === 'TEXTAREA'
+      const activeEl = document.activeElement;
+      const nonTextTypes = new Set(['checkbox', 'radio', 'file', 'range', 'color', 'button', 'submit', 'reset', 'hidden']);
+      const isTextInputFocused = Boolean(activeEl && (
+        activeEl === msgInp ||
+        activeEl.tagName === 'TEXTAREA' ||
+        (activeEl.tagName === 'INPUT' && !nonTextTypes.has((activeEl.type || 'text').toLowerCase()))
       ));
 
-      // Virtual keyboard height detection
-      const isKeyboardOpen = bottomInset > 50 || isInputFocused;
+      const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+      const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isAndroid = /Android/i.test(navigator.userAgent || '');
+
+      // Virtual keyboard height detection (only on touch/mobile/tablet or actual viewport shrink)
+      const isKeyboardOpen = bottomInset > 50 || ((isTouch || isIos || isAndroid) && vw <= 1024 && isTextInputFocused);
 
       // Update CSS variables on document root
       docEl.style.setProperty('--app-vh', `${Math.round(vh)}px`);
@@ -55,9 +60,6 @@
       }
 
       const orientation = vw > vh ? 'landscape' : 'portrait';
-      const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-      const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-      const isAndroid = /Android/i.test(navigator.userAgent || '');
 
       // Set dataset attributes for targetable CSS
       docEl.dataset.device = device;
