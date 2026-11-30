@@ -390,6 +390,9 @@ const RadarManager = (() => {
     let idx = 0;
 
     for (const buddy of candidateMap.values()) {
+      // 0. Skip fake / dummy / auto-generated IDs
+      if (FAKE_BUDDY_IDS.has(buddy.id) || FAKE_BUDDY_IDS.has(buddy.userId) || FAKE_BUDDY_IDS.has(buddy.username)) continue;
+
       // 1. Skip yourself
       if (_isSameUser(buddy, me)) continue;
 
