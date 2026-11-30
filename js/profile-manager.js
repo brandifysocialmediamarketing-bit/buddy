@@ -156,10 +156,53 @@
 
   function _isFollowing(me, targetUser) {
     const meKey = _normalizeUserKey(me);
-    const targetKey = _normalizeUserKey(targetUser);
-    if (!meKey || !targetKey || meKey === targetKey) return false;
+    if (!meKey || !targetUser) return false;
     const following = _getFollowing(me);
-    return following.some(u => _normalizeUserKey(u) === targetKey);
+    return following.some(u => _isUserMatch(u, targetUser));
+  }
+
+  function _isUserMatch(u, target) {
+    if (!u || !target) return false;
+    const uKey = _normalizeUserKey(u);
+    const tKey = _normalizeUserKey(target);
+    if (uKey && tKey && uKey === tKey) return true;
+
+    const uId = String(u.id || '').toLowerCase().trim();
+    const tId = String(target.id || '').toLowerCase().trim();
+    if (uId && tId && uId === tId) return true;
+
+    const uUname = String(u.username || '').replace(/^@/, '').toLowerCase().trim();
+    const tUname = String(target.username || '').replace(/^@/, '').toLowerCase().trim();
+    if (uUname && tUname && uUname === tUname) return true;
+
+    return false;
+  }
+
+  function _updateDomSocialStats(userKey) {
+    if (!userKey) return;
+    const graph = _getSocialGraph();
+    const followers = graph.followers[userKey] || [];
+    const following = graph.following[userKey] || [];
+
+    // 1. Instantly update Profile Stats Row if this profile is open
+    if (currentViewedUserData && _normalizeUserKey(currentViewedUserData) === userKey) {
+      const statBoxes = document.querySelectorAll('.iph-stat-box');
+      if (statBoxes && statBoxes.length >= 3) {
+        const followersNum = statBoxes[1].querySelector('.iph-stat-num');
+        const followingNum = statBoxes[2].querySelector('.iph-stat-num');
+        if (followersNum) followersNum.textContent = followers.length;
+        if (followingNum) followingNum.textContent = following.length;
+      }
+    }
+
+    // 2. Instantly update Social Modal Tabs if open for this user
+    if (currentSocialModalUserKey === userKey) {
+      const tabBtns = document.querySelectorAll('.isl-tab');
+      if (tabBtns && tabBtns.length >= 2) {
+        tabBtns[0].textContent = `${followers.length} Followers`;
+        tabBtns[1].textContent = `${following.length} Following`;
+      }
+    }
   }
 
   // Sync social graph with server in background
@@ -174,16 +217,7 @@
         graph.following[userKey] = data.following || [];
         _saveSocialGraph(graph);
 
-        // Instantly update stats row in DOM if this profile is open
-        if (currentViewedUserData && _normalizeUserKey(currentViewedUserData) === userKey) {
-          const statBoxes = document.querySelectorAll('.iph-stat-box');
-          if (statBoxes && statBoxes.length >= 3) {
-            const followersNum = statBoxes[1].querySelector('.iph-stat-num');
-            const followingNum = statBoxes[2].querySelector('.iph-stat-num');
-            if (followersNum) followersNum.textContent = (data.followers || []).length;
-            if (followingNum) followingNum.textContent = (data.following || []).length;
-          }
-        }
+        _updateDomSocialStats(userKey);
       }
     } catch (e) {}
   }
