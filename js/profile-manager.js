@@ -1228,6 +1228,7 @@
       };
       localStorage.setItem('buddy-session', JSON.stringify(updatedSess));
       if (window.AppState) window.AppState.currentUser = updatedSess;
+      localStorage.setItem('buddy_user_privacy_' + me.id, me.is_private ? 'private' : 'public');
     } catch (e) {}
 
     // 3. Sync to server-side user registry
@@ -1243,9 +1244,14 @@
           avatar: me.avatar,
           avatar_color: me.avatar_color,
           is_verified: me.is_verified,
+          is_private: Boolean(me.is_private),
           thought_note: me.thought_note,
           website: me.website
         })
+      }).then(() => {
+        if (window.RadarManager && typeof window.RadarManager.syncRealBuddies === 'function') {
+          window.RadarManager.syncRealBuddies();
+        }
       }).catch(() => {});
     } catch (e) {}
 
