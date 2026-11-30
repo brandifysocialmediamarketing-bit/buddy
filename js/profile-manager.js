@@ -1860,6 +1860,13 @@
           });
 
           localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
+          try {
+            fetch('/api/posts', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(post)
+            }).catch(() => { });
+          } catch (e) { }
           input.value = '';
           openPostDetail(postId);
         }
