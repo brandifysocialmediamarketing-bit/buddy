@@ -1613,6 +1613,18 @@
             <input type="text" id="icp-input-tags" class="icp-meta-input" placeholder="🏷️ Tag buddies (e.g. @keyur_007, @buddy_ai)" />
           </div>
         </div>
+
+        <!-- Instagram Advanced Post Settings -->
+        <div class="icp-advanced-opts">
+          <label class="icp-opt-row">
+            <span>Hide like count on this post</span>
+            <input type="checkbox" id="icp-opt-hide-likes" />
+          </label>
+          <label class="icp-opt-row">
+            <span>Turn off commenting</span>
+            <input type="checkbox" id="icp-opt-disable-comments" />
+          </label>
+        </div>
       </div>
     `;
 
@@ -1625,7 +1637,7 @@
           const isVideo = file.type.startsWith('video');
           const reader = new FileReader();
 
-          reader.onload = function (e) {
+          const showPreview = (dataUrl) => {
             const ph = document.getElementById('icp-placeholder');
             const prev = document.getElementById('icp-preview-box');
             if (ph) ph.classList.add('hidden');
@@ -1633,13 +1645,50 @@
               prev.classList.remove('hidden');
               const filterStyle = currentPostFilter !== 'none' ? `filter:${currentPostFilter};` : '';
               if (isVideo) {
-                prev.innerHTML = `<video src="${e.target.result}" autoplay loop muted playsinline style="width:100%; height:100%; object-fit:cover; ${filterStyle}"></video>`;
+                prev.innerHTML = `<video src="${dataUrl}" autoplay loop muted playsinline style="width:100%; height:100%; object-fit:cover; ${filterStyle}"></video>`;
               } else {
-                prev.innerHTML = `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover; ${filterStyle}" />`;
+                prev.innerHTML = `<img src="${dataUrl}" style="width:100%; height:100%; object-fit:cover; ${filterStyle}" />`;
               }
-              prev.dataset.mediaUrl = e.target.result;
+              prev.dataset.mediaUrl = dataUrl;
               prev.dataset.mediaType = isVideo ? 'video' : 'image';
             }
+          };
+
+          reader.onload = function (e) {
+            const rawUrl = e.target.result;
+            if (isVideo) {
+              showPreview(rawUrl);
+              return;
+            }
+            // Compress & resize photo to Instagram 1080px max dimension so cross-user sync & storage always succeed
+            const img = new Image();
+            img.onload = function () {
+              try {
+                const maxDim = 1080;
+                let w = img.naturalWidth || img.width;
+                let h = img.naturalHeight || img.height;
+                if (w > maxDim || h > maxDim) {
+                  if (w >= h) {
+                    h = Math.round((h * maxDim) / w);
+                    w = maxDim;
+                  } else {
+                    w = Math.round((w * maxDim) / h);
+                    h = maxDim;
+                  }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                const compressed = canvas.toDataURL('image/jpeg', 0.86);
+                showPreview(compressed || rawUrl);
+              } catch (err) {
+                showPreview(rawUrl);
+              }
+            };
+            img.onerror = function () { showPreview(rawUrl); };
+            img.src = rawUrl;
           };
 
           reader.readAsDataURL(file);
@@ -1650,6 +1699,8 @@
           const captionInput = document.getElementById('icp-input-caption');
           const locInput = document.getElementById('icp-input-location');
           const tagsInput = document.getElementById('icp-input-tags');
+          const hideLikesEl = document.getElementById('icp-opt-hide-likes');
+          const disableCommentsEl = document.getElementById('icp-opt-disable-comments');
           const mediaUrl = prev ? prev.dataset.mediaUrl : null;
           const mediaType = prev ? (prev.dataset.mediaType || 'image') : 'image';
           const caption = captionInput ? captionInput.value.trim() : '';
@@ -1662,21 +1713,30 @@
             return;
           }
 
+          const shareBtn = document.querySelector('.icp-btn-share');
+          if (shareBtn) {
+            shareBtn.disabled = true;
+            shareBtn.textContent = 'Sharing...';
+          }
+
           const me = _getCurrentUser();
           const newPost = {
             id: 'post_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
             user_id: me.id,
             user_name: me.name,
-            user_username: me.username,
-            user_avatar: me.avatar,
-            user_color: me.avatar_color,
+            user_username: (me.username || '').replace(/^@/, ''),
+            user_avatar: me.avatar || '',
+            user_color: me.avatar_color || '#f43f5e',
             media_url: mediaUrl,
             media_type: mediaType,
+            is_reel: mediaType === 'video' || currentPostRatio === '9 / 16',
             caption: caption,
             aspect_ratio: currentPostRatio || '1 / 1',
             filter: currentPostFilter || 'none',
             location: location,
             tags: tags,
+            hide_likes: !!(hideLikesEl && hideLikesEl.checked),
+            comments_disabled: !!(disableCommentsEl && disableCommentsEl.checked),
             likes_count: 0,
             liked_by: [],
             comments_count: 0,
@@ -1684,30 +1744,47 @@
             created_at: Date.now()
           };
 
-          // 1. Save locally
+          // 1. Save locally (prune old cached posts if quota is tight)
           try {
-            const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
+            let allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
             allPosts.unshift(newPost);
-            localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
+            try {
+              localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
+            } catch (quotaErr) {
+              allPosts = allPosts.slice(0, 25);
+              localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
+            }
           } catch (e) { }
 
-          // 2. Push to server
+          // 2. Push to server (awaited so other users can immediately see it!)
+          let serverSaved = false;
           try {
-            fetch('/api/posts', {
+            const resp = await fetch('/api/posts', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(newPost)
-            }).catch(() => { });
+            });
+            if (resp.ok) {
+              const d = await resp.json();
+              serverSaved = !!(d && d.success);
+            }
             if (window.BuddySentinel && window.BuddySentinel.triggerBackup) {
               window.BuddySentinel.triggerBackup('post_created');
             }
           } catch (e) { }
 
+          if (shareBtn) {
+            shareBtn.disabled = false;
+            shareBtn.textContent = 'Share';
+          }
+
           document.getElementById('insta-create-post-overlay').classList.add('hidden');
           _renderProfileView(me);
 
           if (window.showToast) {
-            window.showToast('🎉 Photo/Video published to your profile!');
+            window.showToast(serverSaved
+              ? '🎉 Shared! Everyone can now see your post.'
+              : '📱 Saved locally (server sync will retry).');
           }
         }
 
