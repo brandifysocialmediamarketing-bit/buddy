@@ -705,16 +705,35 @@ const BuddySupabase = (() => {
     }
   }
 
-  async function markConversationMessagesAsSeen(conversationId, recipientUserId) {
+  async function markConversationMessagesAsSeen(conversationId, recipientUserOrId) {
     const c = getClient();
-    if (!c || !conversationId) return false;
+    if (!c || !conversationId || !recipientUserOrId) return false;
     try {
-      const { error } = await c
+      const excludedIds = new Set();
+      if (typeof recipientUserOrId === 'string') {
+        excludedIds.add(recipientUserOrId);
+      } else if (typeof recipientUserOrId === 'object') {
+        if (recipientUserOrId.id) excludedIds.add(String(recipientUserOrId.id));
+        if (recipientUserOrId.username) {
+          const uname = String(recipientUserOrId.username).trim();
+          const clean = uname.replace(/^@/, '');
+          excludedIds.add(uname);
+          excludedIds.add(clean);
+          excludedIds.add('@' + clean);
+        }
+      }
+
+      let query = c
         .from('messages')
         .update({ seen: true })
         .eq('conversation_id', conversationId)
-        .neq('sender_id', recipientUserId)
         .eq('seen', false);
+
+      excludedIds.forEach(eid => {
+        if (eid) query = query.neq('sender_id', eid);
+      });
+
+      const { error } = await query;
       if (error) {
         console.warn('[BUDDY] markSeen error:', error.message);
         return false;
