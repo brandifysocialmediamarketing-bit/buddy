@@ -2741,7 +2741,7 @@ const ChatManager = (() => {
       }).then(inserted => {
         if (inserted && inserted.id) {
           forwardedMsg.id = inserted.id;
-          forwardedMsg.seen = true;
+          forwardedMsg.seen = false;
           if (activeConvId === targetConvId) _renderMessages(targetConv);
         }
       }).catch(err => console.warn('[BUDDY] Forward sync error:', err));
