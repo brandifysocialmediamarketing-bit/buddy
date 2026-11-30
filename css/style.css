@@ -315,7 +315,7 @@ input {
   max-width: 420px;
   position: relative;
   z-index: 1;
-  margin: auto 0 !important;
+  margin: 20px auto 40px auto !important;
 }
 
 .auth-card {
