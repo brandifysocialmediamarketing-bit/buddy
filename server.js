@@ -797,7 +797,9 @@ async function checkSupabaseHealth() {
     supabaseHealth.lastCheck = new Date().toISOString();
     supabaseHealth.error = err.message || 'Supabase connection timeout';
     supabaseHealth.status = 'disconnected';
-    logSystemError('SUPABASE_DISCONNECT', err.message || 'Connection failed');
+    if (prevStatus !== 'disconnected') {
+      logSystemError('SUPABASE_DISCONNECT', err.message || 'Connection failed');
+    }
   }
   return supabaseHealth;
 }
