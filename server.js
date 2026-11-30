@@ -662,9 +662,20 @@ function savePosts(posts) {
 
 function getCleanUserKey(u) {
   if (!u) return '';
-  if (typeof u === 'string') return u.replace(/^@/, '').toLowerCase().trim();
-  const uname = (u.username || '').replace(/^@/, '').toLowerCase().trim();
-  return uname || String(u.id || '').toLowerCase().trim();
+  let str = '';
+  if (typeof u === 'string') str = u.replace(/^@/, '').toLowerCase().trim();
+  else if (typeof u === 'object') {
+    str = (u.username || '').replace(/^@/, '').toLowerCase().trim() || String(u.id || '').toLowerCase().trim();
+  }
+  if (!str) return '';
+  try {
+    const allUsers = loadRegisteredUsers();
+    const found = allUsers.find(ru => (ru.id && String(ru.id).toLowerCase() === str) || ((ru.username || '').replace(/^@/, '').toLowerCase() === str));
+    if (found && found.username) {
+      return found.username.replace(/^@/, '').toLowerCase().trim();
+    }
+  } catch (e) { }
+  return str;
 }
 
 function isUserMatch(u1, u2) {
