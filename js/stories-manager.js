@@ -34,8 +34,37 @@ const StoriesManager = (() => {
     progressInterval: null,
     progressPercent: 0,
     selectedGradient: GRADIENTS[0].val,
-    addStoryType: 'text' // 'text' | 'photo'
+    addStoryType: 'text', // 'text' | 'photo'
+    isHighlightViewer: false,
+    activeHighlight: null
   };
+
+  // ── Helper: Stories Archive & Highlights Storage ──
+  function _archiveStory(story) {
+    if (!story || !story.user_id) return;
+    try {
+      const key = 'buddy_story_archive_' + story.user_id;
+      const existing = JSON.parse(localStorage.getItem(key) || '[]');
+      if (!existing.some(s => s.id === story.id)) {
+        existing.unshift(story);
+        localStorage.setItem(key, JSON.stringify(existing.slice(0, 100)));
+      }
+    } catch (e) {}
+  }
+
+  function getStoryArchive(userId) {
+    try {
+      const key = 'buddy_story_archive_' + userId;
+      let archive = JSON.parse(localStorage.getItem(key) || '[]');
+      const activeStories = _loadLocalStories().filter(s => s.user_id === userId);
+      activeStories.forEach(s => {
+        if (!archive.some(a => a.id === s.id)) archive.unshift(s);
+      });
+      return archive;
+    } catch (e) {
+      return [];
+    }
+  }
 
   // ── Helper: Get Current User ──
   function _getCurrentUser() {
