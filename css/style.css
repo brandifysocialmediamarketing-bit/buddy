@@ -18052,3 +18052,10 @@ body {
     flex-direction: column !important;
   }
 }
+
+.insta-tab,
+.insta-tab:focus,
+.insta-tab:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
