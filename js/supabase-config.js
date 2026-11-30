@@ -525,14 +525,18 @@ const BuddySupabase = (() => {
     });
   }
 
+  let serverOnlineUsers = new Set();
   async function _syncServerPresence() {
     try {
       const res = await fetch('/api/presence');
       const data = await res.json();
       if (data && data.success && Array.isArray(data.online)) {
+        serverOnlineUsers.clear();
         data.online.forEach(k => {
           if (k) {
             const str = String(k).toLowerCase().trim();
+            serverOnlineUsers.add(str);
+            serverOnlineUsers.add(str.replace(/^@/, ''));
             onlineUserIds.add(str);
             onlineUserIds.add(str.replace(/^@/, ''));
           }
