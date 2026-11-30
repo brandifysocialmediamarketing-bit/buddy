@@ -773,8 +773,8 @@
         </div>
       `;
     } else if (activeTab === 'reels') {
-      // Reels: pull all video posts or 9:16 Reels for this user
-      const userVideoPosts = _getPosts(user.id, user.username).filter(p => p.media_type === 'video' || p.is_reel || p.aspect_ratio === '9 / 16');
+      // Reels: pull all Reel posts / videos for this user
+      const userVideoPosts = _getPosts(user.id, user.username).filter(p => p.post_kind === 'reel' || (!p.post_kind && (p.media_type === 'video' || p.is_reel || p.aspect_ratio === '9 / 16')));
 
       if (userVideoPosts.length === 0) {
         grid.innerHTML = `
