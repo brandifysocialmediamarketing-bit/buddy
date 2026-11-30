@@ -1099,6 +1099,157 @@ const StoriesManager = (() => {
     if (v) v.play().catch(() => {});
   }
 
+  // ── Record Story Viewer Profile ──
+  function _recordStoryViewer(story) {
+    if (!story) return;
+    try {
+      const me = _getCurrentUser();
+      if (story.user_id === me.id) return; // Don't record own view
+
+      if (!Array.isArray(story.views)) story.views = [];
+      const cleanUname = (me.username || '').replace(/^@/, '').toLowerCase();
+      let viewer = story.views.find(v => v.user_id === me.id || (v.user_username && v.user_username.replace(/^@/, '').toLowerCase() === cleanUname));
+      if (viewer) {
+        viewer.seen_at = Date.now();
+      } else {
+        viewer = {
+          user_id: me.id,
+          user_name: me.name || me.username || 'User',
+          user_username: (me.username || 'user').replace(/^@/, ''),
+          user_avatar: me.avatar || '',
+          user_color: me.avatar_color || me.color || '#6366F1',
+          seen_at: Date.now(),
+          liked: false
+        };
+        story.views.push(viewer);
+      }
+
+      // Update in local stories
+      const all = _loadLocalStories();
+      const target = all.find(s => s.id === story.id);
+      if (target) {
+        target.views = story.views;
+        _saveLocalStories(all);
+      }
+
+      // Sync to cloud if available
+      if (window.BuddySupabase) {
+        const client = window.BuddySupabase.getClient ? window.BuddySupabase.getClient() : null;
+        if (client) {
+          client.from('stories').update({ views: story.views }).eq('id', story.id).then(() => {}).catch(() => {});
+        }
+      }
+    } catch (e) {}
+  }
+
+  // ── Record Story Like Activity ──
+  function _recordStoryLike(story) {
+    if (!story) return;
+    try {
+      const me = _getCurrentUser();
+      if (!Array.isArray(story.views)) story.views = [];
+      const cleanUname = (me.username || '').replace(/^@/, '').toLowerCase();
+      let viewer = story.views.find(v => v.user_id === me.id || (v.user_username && v.user_username.replace(/^@/, '').toLowerCase() === cleanUname));
+      if (viewer) {
+        viewer.liked = true;
+      } else {
+        story.views.push({
+          user_id: me.id,
+          user_name: me.name || me.username || 'User',
+          user_username: (me.username || 'user').replace(/^@/, ''),
+          user_avatar: me.avatar || '',
+          user_color: me.avatar_color || me.color || '#6366F1',
+          seen_at: Date.now(),
+          liked: true
+        });
+      }
+
+      const all = _loadLocalStories();
+      const target = all.find(s => s.id === story.id);
+      if (target) {
+        target.views = story.views;
+        _saveLocalStories(all);
+      }
+
+      if (window.BuddySupabase) {
+        const client = window.BuddySupabase.getClient ? window.BuddySupabase.getClient() : null;
+        if (client) {
+          client.from('stories').update({ views: story.views }).eq('id', story.id).then(() => {}).catch(() => {});
+        }
+      }
+    } catch (e) {}
+  }
+
+  // ── Open / Close Story Viewers Activity Sheet ──
+  function openStoryViewersSheet(story) {
+    const activeStory = story || (state.activeUserStories && state.activeUserStories[state.currentStoryIndex]);
+    if (!activeStory) return;
+
+    state.isPaused = true;
+    const v = document.getElementById('sv-video-el');
+    if (v) v.pause();
+
+    const overlay = document.getElementById('insta-story-viewers-overlay');
+    const listContainer = document.getElementById('isv-viewers-list');
+    const countEl = document.getElementById('isv-count-num');
+    if (!overlay || !listContainer) return;
+
+    const views = Array.isArray(activeStory.views) ? activeStory.views : [];
+    if (countEl) countEl.textContent = views.length;
+
+    if (views.length === 0) {
+      listContainer.innerHTML = `
+        <div style="text-align:center; padding:36px 16px; color:rgba(255,255,255,0.6);">
+          <span style="font-size:38px; display:block; margin-bottom:10px;">👁️</span>
+          <div style="font-weight:700; font-size:14.5px; color:#ffffff;">No views yet</div>
+          <div style="font-size:12px; margin-top:5px; line-height:1.4;">When your buddies view this story, their profiles will appear here.</div>
+        </div>
+      `;
+    } else {
+      listContainer.innerHTML = views.map(v => {
+        const initial = (v.user_name || v.user_username || 'U').charAt(0).toUpperCase();
+        const displayUname = (v.user_username || v.user_name || 'user').replace(/^@/, '');
+        const timeAgo = _formatRelativeTime(v.seen_at || Date.now());
+        return `
+          <div class="isv-item" onclick="StoriesManager.openViewerProfile('${v.user_id}', '${_escapeHtml(displayUname)}')">
+            <div class="isv-user-meta">
+              <div class="isv-avatar" style="background:${v.user_color || '#6366F1'};">
+                ${v.user_avatar ? `<img src="${v.user_avatar}" alt="${displayUname}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />` : initial}
+              </div>
+              <div class="isv-names">
+                <div class="isv-name">@${_escapeHtml(displayUname)}</div>
+                <div class="isv-sub">${_escapeHtml(v.user_name || displayUname)} • ${timeAgo}</div>
+              </div>
+            </div>
+            ${v.liked ? `<span class="isv-liked-badge" title="Liked this story">❤️</span>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    overlay.classList.remove('hidden');
+    overlay.style.display = 'flex';
+  }
+
+  function closeStoryViewersSheet() {
+    const overlay = document.getElementById('insta-story-viewers-overlay');
+    if (overlay) {
+      overlay.classList.add('hidden');
+      overlay.style.display = 'none';
+    }
+    state.isPaused = false;
+    const v = document.getElementById('sv-video-el');
+    if (v) v.play().catch(() => {});
+  }
+
+  function openViewerProfile(userId, username) {
+    closeStoryViewersSheet();
+    closeStoryViewer();
+    if (window.ProfileManager && typeof window.ProfileManager.openUserProfile === 'function') {
+      window.ProfileManager.openUserProfile(userId, { id: userId, username: username });
+    }
+  }
+
   return {
     init,
     renderRail,
@@ -1114,7 +1265,10 @@ const StoriesManager = (() => {
     addCurrentStoryToExistingHighlight,
     submitNewHighlightFromStory,
     openHighlightOptionsSheet,
-    closeHighlightOptionsSheet
+    closeHighlightOptionsSheet,
+    openStoryViewersSheet,
+    closeStoryViewersSheet,
+    openViewerProfile
   };
 })();
 
