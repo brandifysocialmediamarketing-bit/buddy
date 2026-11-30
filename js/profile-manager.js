@@ -2608,6 +2608,31 @@
           return `${Math.floor(hours / 24)}d`;
         }
 
+  // Intercept and auto-redirect any legacy profile overlay opens to authentic Instagram Profile
+  function _bindLegacyInterceptor() {
+    try {
+      const legacyOverlay = document.getElementById('profile-overlay');
+      if (legacyOverlay) {
+        legacyOverlay.style.display = 'none';
+        const observer = new MutationObserver(() => {
+          if (!legacyOverlay.classList.contains('hidden') || legacyOverlay.style.display !== 'none') {
+            legacyOverlay.classList.add('hidden');
+            legacyOverlay.style.display = 'none';
+            openMyProfile();
+          }
+        });
+        observer.observe(legacyOverlay, { attributes: true, attributeFilter: ['class', 'style'] });
+      }
+    } catch (e) {}
+  }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', _bindLegacyInterceptor);
+    } else {
+      _bindLegacyInterceptor();
+    }
+  }
+
   // ── Public API ──
   window.ProfileManager = {
     openMyProfile,
