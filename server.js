@@ -730,16 +730,30 @@ const supabaseHealth = {
 
 async function checkSupabaseHealth() {
   const t0 = Date.now();
+  const prevStatus = supabaseHealth.status;
   try {
-    const res = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/profiles?select=count`, {
-      method: 'GET',
-      headers: {
-        'apikey': SUPABASE_CONFIG.anonKey,
-        'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
-        'Prefer': 'count=exact'
-      },
-      signal: AbortSignal.timeout(6000)
-    });
+    let res;
+    try {
+      res = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/profiles?select=id&limit=1`, {
+        method: 'GET',
+        headers: {
+          'apikey': SUPABASE_CONFIG.anonKey,
+          'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+        },
+        signal: AbortSignal.timeout(12000)
+      });
+    } catch (firstErr) {
+      // Retry once after 1.5s before treating as a disconnect
+      await new Promise(r => setTimeout(r, 1500));
+      res = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/profiles?select=id&limit=1`, {
+        method: 'GET',
+        headers: {
+          'apikey': SUPABASE_CONFIG.anonKey,
+          'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+        },
+        signal: AbortSignal.timeout(12000)
+      });
+    }
 
     const elapsed = Date.now() - t0;
     if (res.ok) {
