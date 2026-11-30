@@ -1258,23 +1258,23 @@ function handleRequest(req, res) {
 
         if (action === 'follow') {
           // Add targetUser to follower's following
-          if (!graph.following[fKey].some(u => getCleanUserKey(u) === tKey)) {
+          if (!graph.following[fKey].some(u => isUserMatch(u, tUserClean))) {
             graph.following[fKey].unshift(tUserClean);
           }
           // Add followerUser to target's followers
-          if (!graph.followers[tKey].some(u => getCleanUserKey(u) === fKey)) {
+          if (!graph.followers[tKey].some(u => isUserMatch(u, fUserClean))) {
             graph.followers[tKey].unshift(fUserClean);
           }
         } else if (action === 'unfollow') {
           // Remove targetUser from follower's following
-          graph.following[fKey] = graph.following[fKey].filter(u => getCleanUserKey(u) !== tKey);
+          graph.following[fKey] = (graph.following[fKey] || []).filter(u => !isUserMatch(u, payload.targetUser));
           // Remove followerUser from target's followers
-          graph.followers[tKey] = graph.followers[tKey].filter(u => getCleanUserKey(u) !== fKey);
+          graph.followers[tKey] = (graph.followers[tKey] || []).filter(u => !isUserMatch(u, payload.followerUser));
         } else if (action === 'remove_follower') {
           // fKey removes follower tKey from their followers
-          graph.followers[fKey] = (graph.followers[fKey] || []).filter(u => getCleanUserKey(u) !== tKey);
+          graph.followers[fKey] = (graph.followers[fKey] || []).filter(u => !isUserMatch(u, payload.targetUser));
           // remove fKey from tKey's following
-          graph.following[tKey] = (graph.following[tKey] || []).filter(u => getCleanUserKey(u) !== fKey);
+          graph.following[tKey] = (graph.following[tKey] || []).filter(u => !isUserMatch(u, payload.followerUser));
         }
 
         saveSocialGraph(graph);
