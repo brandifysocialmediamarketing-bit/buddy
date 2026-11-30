@@ -192,7 +192,7 @@ const RadarManager = (() => {
             </div>
 
             <div class="rbc-vibe-tag">${_escapeHtml(b.vibe)}</div>
-            ${b.bio ? `<div class="rbc-bio">${_escapeHtml(b.bio)}</div>` : ''}
+            ${b.bio && b.bio !== b.vibe ? `<div class="rbc-bio">${_escapeHtml(b.bio)}</div>` : ''}
 
             <div class="rbc-actions-row">
               <button type="button" class="rbc-btn-wave ${isWaved ? 'waved' : ''}" id="btn-wave-${b.id}" onclick="RadarManager.sendWave('${b.id}', '${_escapeHtml(b.name)}')">
