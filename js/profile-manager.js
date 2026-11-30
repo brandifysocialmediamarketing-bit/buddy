@@ -137,30 +137,44 @@
   }
 
   function _getFollowers(user) {
-    const key = _normalizeUserKey(user);
+    if (!user) return [];
     const graph = _getSocialGraph();
-    let list = graph.followers[key];
+    const key = _normalizeUserKey(user);
+    const idKey = (typeof user === 'object' && user.id) ? String(user.id).toLowerCase().trim() : '';
+    const unameKey = (typeof user === 'object' && user.username) ? String(user.username).replace(/^@/, '').toLowerCase().trim() : '';
+
+    let list = (key && graph.followers[key]) ||
+               (unameKey && graph.followers[unameKey]) ||
+               (idKey && graph.followers[idKey]) || null;
+
     if (list && Array.isArray(list)) return list;
-    if (user && Array.isArray(user.followers)) return user.followers;
+    if (typeof user === 'object' && Array.isArray(user.followers)) return user.followers;
     return [];
   }
 
   function _getFollowing(user) {
-    const key = _normalizeUserKey(user);
+    if (!user) return [];
     const graph = _getSocialGraph();
-    let list = graph.following[key];
+    const key = _normalizeUserKey(user);
+    const idKey = (typeof user === 'object' && user.id) ? String(user.id).toLowerCase().trim() : '';
+    const unameKey = (typeof user === 'object' && user.username) ? String(user.username).replace(/^@/, '').toLowerCase().trim() : '';
+
+    let list = (key && graph.following[key]) ||
+               (unameKey && graph.following[unameKey]) ||
+               (idKey && graph.following[idKey]) || null;
+
     if (list && Array.isArray(list)) return list;
-    if (user && Array.isArray(user.following)) return user.following;
+    if (typeof user === 'object' && Array.isArray(user.following)) return user.following;
     return [];
   }
 
   function _isFollowing(me, targetUser) {
+    if (!me || !targetUser) return false;
     const meKey = _normalizeUserKey(me);
     const targetKey = _normalizeUserKey(targetUser);
-    if (!meKey || !targetKey || meKey === targetKey) return false;
-    if (!meKey || !targetUser) return false;
+    if (meKey && targetKey && meKey === targetKey) return false;
     const following = _getFollowing(me);
-    return following.some(u => _normalizeUserKey(u) === targetKey);
+    if (!Array.isArray(following) || following.length === 0) return false;
     return following.some(u => _isUserMatch(u, targetUser));
   }
 
@@ -170,12 +184,12 @@
     const tKey = _normalizeUserKey(target);
     if (uKey && tKey && uKey === tKey) return true;
 
-    const uId = String(u.id || '').toLowerCase().trim();
-    const tId = String(target.id || '').toLowerCase().trim();
+    const uId = String((typeof u === 'object' ? u.id : u) || '').toLowerCase().trim();
+    const tId = String((typeof target === 'object' ? target.id : target) || '').toLowerCase().trim();
     if (uId && tId && uId === tId) return true;
 
-    const uUname = String(u.username || '').replace(/^@/, '').toLowerCase().trim();
-    const tUname = String(target.username || '').replace(/^@/, '').toLowerCase().trim();
+    const uUname = String((typeof u === 'object' ? u.username : u) || '').replace(/^@/, '').toLowerCase().trim();
+    const tUname = String((typeof target === 'object' ? target.username : target) || '').replace(/^@/, '').toLowerCase().trim();
     if (uUname && tUname && uUname === tUname) return true;
 
     return false;
