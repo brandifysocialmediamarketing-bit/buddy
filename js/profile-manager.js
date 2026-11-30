@@ -1708,6 +1708,7 @@
           const me = _getCurrentUser();
           currentPostRatio = '1 / 1';
           currentPostFilter = 'none';
+          currentPostKind = 'post';
 
           container.innerHTML = `
       <div class="icp-head">
