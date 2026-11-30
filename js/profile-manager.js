@@ -715,7 +715,7 @@
     const isMe = Boolean(user.id === me.id || (cleanTargetUname && cleanTargetUname === cleanMeUname));
 
     if (activeTab === 'posts') {
-      const posts = _getPosts(user.id, user.username).filter(p => !p.is_reel && p.media_type !== 'video' && p.aspect_ratio !== '9 / 16');
+      const posts = _getPosts(user.id, user.username).filter(p => p.post_kind === 'post' || (!p.post_kind && !p.is_reel && p.media_type !== 'video' && p.aspect_ratio !== '9 / 16'));
       if (posts.length === 0) {
         if (isMe) {
           grid.innerHTML = `
