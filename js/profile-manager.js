@@ -892,22 +892,6 @@
           const btnEl = pendingUnfollowButtonEl;
           closeUnfollowSheet();
 
-    // Also sync me.following inside user_profile and buddy_user storage
-    if (me) {
-      if (Array.isArray(me.following)) {
-        me.following = me.following.filter(u => !_isUserMatch(u, targetUser));
-      }
-      try {
-        localStorage.setItem('user_profile', JSON.stringify(me));
-        localStorage.setItem('buddy_user', JSON.stringify(me));
-        const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
-        if (sess && sess.user) {
-          sess.user.following = me.following;
-          localStorage.setItem('buddy-session', JSON.stringify(sess));
-        }
-      } catch (e) {}
-    }
-
           const me = _getCurrentUser();
           const meKey = _normalizeUserKey(me);
           const targetKey = _normalizeUserKey(targetUser);
@@ -915,22 +899,29 @@
 
           // 1. Immediately update local social graph
           const graph = _getSocialGraph();
-          graph.following[meKey] = (graph.following[meKey] || []).filter(u => _normalizeUserKey(u) !== targetKey);
-          graph.followers[targetKey] = (graph.followers[targetKey] || []).filter(u => _normalizeUserKey(u) !== meKey);
           graph.following[meKey] = (graph.following[meKey] || []).filter(u => !_isUserMatch(u, targetUser));
           graph.followers[targetKey] = (graph.followers[targetKey] || []).filter(u => !_isUserMatch(u, me));
           _saveSocialGraph(graph);
 
-          fetch('/api/users/follow', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ followerUser: me, targetUser: targetUser, action: 'unfollow' })
-          }).catch(() => { });
-          // 2. Instantly update UI DOM counters & rows
+          // 2. Also sync me.following inside user_profile and buddy_user storage
+          if (me) {
+            if (Array.isArray(me.following)) {
+              me.following = me.following.filter(u => !_isUserMatch(u, targetUser));
+            }
+            try {
+              localStorage.setItem('user_profile', JSON.stringify(me));
+              localStorage.setItem('buddy_user', JSON.stringify(me));
+              const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
+              if (sess && sess.user) {
+                sess.user.following = me.following;
+                localStorage.setItem('buddy-session', JSON.stringify(sess));
+              }
+            } catch (e) {}
+          }
+
+          // 3. Instantly update UI DOM counters & rows
           _updateDomSocialStats(meKey);
           _updateDomSocialStats(targetKey);
-
-          if (window.showToast) window.showToast(`Unfollowed @${uname}`);
 
           if (btnEl) {
             btnEl.className = 'isl-btn-action isl-btn-follow';
@@ -949,7 +940,7 @@
 
           if (window.showToast) window.showToast(`Unfollowed @${uname}`);
 
-          // 3. Sync with server (awaited so server commits changes)
+          // 4. Sync with server (awaited so server commits changes)
           try {
             await fetch('/api/users/follow', {
               method: 'POST',
@@ -958,7 +949,7 @@
             });
           } catch (e) { }
 
-          // 4. Update profile view
+          // 5. Update profile view
           if (currentViewedUserData) {
             _renderProfileView(currentViewedUserData);
           } else {
