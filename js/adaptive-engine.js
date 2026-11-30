@@ -122,6 +122,32 @@
     setTimeout(updateMetrics, 0);
   }
 
+  // Handle mobile auth form focus without window displacement
+  document.addEventListener('focusin', (e) => {
+    const authScreen = document.getElementById('auth-screen');
+    if (authScreen && !authScreen.classList.contains('hidden') && e.target.closest && e.target.closest('.auth-card')) {
+      if (window.scrollY !== 0) window.scrollTo(0, 0);
+      document.body.scrollTop = 0;
+      setTimeout(() => {
+        if (window.scrollY !== 0) window.scrollTo(0, 0);
+        document.body.scrollTop = 0;
+        if (typeof e.target.scrollIntoView === 'function') {
+          e.target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }, 100);
+    }
+  });
+
+  document.addEventListener('focusout', (e) => {
+    const authScreen = document.getElementById('auth-screen');
+    if (authScreen && !authScreen.classList.contains('hidden') && e.target.closest && e.target.closest('.auth-card')) {
+      setTimeout(() => {
+        if (window.scrollY !== 0) window.scrollTo(0, 0);
+        document.body.scrollTop = 0;
+      }, 80);
+    }
+  });
+
   // Expose global controller
   window.BuddyAdaptive = {
     recompute: updateMetrics,
