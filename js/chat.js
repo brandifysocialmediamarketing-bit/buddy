@@ -2062,13 +2062,21 @@ const ChatManager = (() => {
       overlay.classList.remove('hidden');
     }
 
-    infoBtn.addEventListener('click', _openDetails);
+    infoBtn.addEventListener('click', () => {
+      if (!activeConvId) return;
+      const conv = conversations.find(c => c.id === activeConvId);
+      if (conv && window.ProfileManager && typeof window.ProfileManager.openUserProfile === 'function') {
+        window.ProfileManager.openUserProfile(conv.userId || conv.peerId || conv.id, conv);
+      } else {
+        _openDetails();
+      }
+    });
     if (peerClick) {
       peerClick.addEventListener('click', () => {
         if (!activeConvId) return;
         const conv = conversations.find(c => c.id === activeConvId);
-        if (conv && window.ProfileManager) {
-          window.ProfileManager.openUserProfile(conv.peerId || conv.id, conv);
+        if (conv && window.ProfileManager && typeof window.ProfileManager.openUserProfile === 'function') {
+          window.ProfileManager.openUserProfile(conv.userId || conv.peerId || conv.id, conv);
         } else {
           _openDetails();
         }
@@ -2081,8 +2089,8 @@ const ChatManager = (() => {
         document.getElementById('chat-more-drop')?.classList.add('hidden');
         if (!activeConvId) return;
         const conv = conversations.find(c => c.id === activeConvId);
-        if (conv && window.ProfileManager) {
-          window.ProfileManager.openUserProfile(conv.peerId || conv.id, conv);
+        if (conv && window.ProfileManager && typeof window.ProfileManager.openUserProfile === 'function') {
+          window.ProfileManager.openUserProfile(conv.userId || conv.peerId || conv.id, conv);
         } else {
           _openDetails();
         }
