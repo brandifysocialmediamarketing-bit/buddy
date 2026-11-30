@@ -89,15 +89,18 @@
     try {
       const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
       const me = _getCurrentUser();
-      const cleanTargetUname = (username || '').replace(/^@/, '').toLowerCase();
-      const cleanMeUname = (me.username || '').replace(/^@/, '').toLowerCase();
-      const isMe = Boolean((userId && userId === me.id) || (cleanTargetUname && cleanTargetUname === cleanMeUname));
+      const cleanTargetId = (userId || '').replace(/^c_/, '').trim();
+      const cleanTargetUname = (username || '').replace(/^@/, '').toLowerCase().trim();
+      const cleanMeUname = (me.username || '').replace(/^@/, '').toLowerCase().trim();
+      const isMe = Boolean((cleanTargetId && cleanTargetId === me.id) || (cleanTargetUname && cleanTargetUname === cleanMeUname));
 
       return allPosts.filter(p => {
-        const postUname = (p.user_username || '').replace(/^@/, '').toLowerCase();
-        if (userId && p.user_id === userId) return true;
+        if (!p) return false;
+        const pUid = (p.user_id || '').replace(/^c_/, '').trim();
+        const postUname = (p.user_username || '').replace(/^@/, '').toLowerCase().trim();
+        if (cleanTargetId && pUid === cleanTargetId) return true;
         if (cleanTargetUname && postUname === cleanTargetUname) return true;
-        if (isMe && (!p.user_id || p.user_id === 'current_user' || p.user_id === me.id)) return true;
+        if (isMe && (!pUid || pUid === 'current_user' || pUid === me.id)) return true;
         return false;
       });
     } catch (e) {
