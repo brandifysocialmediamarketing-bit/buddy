@@ -245,6 +245,9 @@
           }
         }
         _updateDomSocialStats(userKey);
+        if (currentSocialModalUserKey === userKey && typeof _renderSocialListRowsOnly === 'function') {
+          _renderSocialListRowsOnly();
+        }
       }
     } catch (e) { }
   }
