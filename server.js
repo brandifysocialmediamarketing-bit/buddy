@@ -1162,6 +1162,84 @@ function handleRequest(req, res) {
     return;
   }
 
+  // POST /api/system/backups/delete (Deletes from local disk AND Supabase Cloud)
+  if (reqPath === '/api/system/backups/delete') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    getRequestBody(req, async (err, body) => {
+      try {
+        const deleteAll = Boolean(body && body.all === true);
+        const fileId = body && body.id ? String(body.id) : '';
+        if (!deleteAll && !fileId) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Missing backup id' }));
+        }
+
+        let deletedLocal = 0;
+        let targetCreatedAts = [];
+
+        if (deleteAll) {
+          if (fs.existsSync(BACKUPS_DIR)) {
+            const files = fs.readdirSync(BACKUPS_DIR).filter(f => f.startsWith('backup-') && f.endsWith('.json'));
+            for (const f of files) {
+              try {
+                fs.unlinkSync(path.join(BACKUPS_DIR, f));
+                deletedLocal++;
+              } catch (e) { }
+            }
+          }
+          // Also clear from Supabase buddy_system_backups
+          try {
+            await fetch(`${SUPABASE_CONFIG.url}/rest/v1/buddy_system_backups?id=not.is.null`, {
+              method: 'DELETE',
+              headers: {
+                'apikey': SUPABASE_CONFIG.anonKey,
+                'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+              },
+              signal: AbortSignal.timeout(8000)
+            });
+          } catch (e) { }
+        } else {
+          const cleanId = path.basename(fileId.endsWith('.json') ? fileId : `${fileId}.json`);
+          const fullPath = path.join(BACKUPS_DIR, cleanId);
+          if (fs.existsSync(fullPath)) {
+            try {
+              const raw = fs.readFileSync(fullPath, 'utf8');
+              const parsed = JSON.parse(raw);
+              if (parsed && parsed.created_at) targetCreatedAts.push(parsed.created_at);
+            } catch (e) { }
+            fs.unlinkSync(fullPath);
+            deletedLocal++;
+          }
+          // Delete matching snapshot from Supabase Cloud too
+          for (const ts of targetCreatedAts) {
+            try {
+              await fetch(`${SUPABASE_CONFIG.url}/rest/v1/buddy_system_backups?created_at=eq.${encodeURIComponent(ts)}`, {
+                method: 'DELETE',
+                headers: {
+                  'apikey': SUPABASE_CONFIG.anonKey,
+                  'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+                },
+                signal: AbortSignal.timeout(8000)
+              });
+            } catch (e) { }
+          }
+        }
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: true, deletedLocal }));
+      } catch (delErr) {
+        logSystemError('BACKUP_DELETE_ERROR', delErr.message);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: delErr.message }));
+      }
+    });
+    return;
+  }
+
   // POST /api/system/errors/clear
   if (reqPath === '/api/system/errors/clear') {
     res.setHeader('Access-Control-Allow-Origin', '*');
