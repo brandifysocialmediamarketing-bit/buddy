@@ -639,6 +639,27 @@ function saveSocialGraph(graph) {
   } catch (e) { }
 }
 
+// ── USER POSTS PERSISTENCE ──
+const POSTS_FILE = path.join(ROOT, 'data', 'posts.json');
+function loadPosts() {
+  try {
+    if (fs.existsSync(POSTS_FILE)) {
+      return JSON.parse(fs.readFileSync(POSTS_FILE, 'utf8') || '[]');
+    }
+  } catch (e) { }
+  return [];
+}
+function savePosts(posts) {
+  try {
+    const dir = path.dirname(POSTS_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(POSTS_FILE, JSON.stringify(posts, null, 2), 'utf8');
+    if (typeof scheduleAutoBackup === 'function') {
+      scheduleAutoBackup('posts_update');
+    }
+  } catch (e) { }
+}
+
 function getCleanUserKey(u) {
   if (!u) return '';
   if (typeof u === 'string') return u.replace(/^@/, '').toLowerCase().trim();
