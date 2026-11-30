@@ -680,9 +680,14 @@ create policy "Allow delete buddy backups" on public.buddy_system_backups for de
           <h2 class="panel-title">📦 Full System Snapshots & Backups</h2>
           <p class="panel-desc">Complete copy of Registered Users, Games/Quizzes, Settings & Client Posts.</p>
         </div>
-        <button class="btn btn-primary btn-sm" id="createBackupBtn">
-          ⚡ Create Full Backup Now
-        </button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" id="deleteAllBackupsBtn" onclick="deleteAllBackups()" style="color: #EF4444; border-color: rgba(239,68,68,0.35);">
+            🗑️ Delete All Backups
+          </button>
+          <button class="btn btn-primary btn-sm" id="createBackupBtn">
+            ⚡ Create Full Backup Now
+          </button>
+        </div>
       </div>
 
       <div class="backup-list" id="backupListContainer">
