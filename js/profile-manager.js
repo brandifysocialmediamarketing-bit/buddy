@@ -420,6 +420,45 @@
 
     // Sync posts for this profile
     _syncUserPosts(targetUser.id, targetUser.username);
+
+    // Refresh full profile metadata (bio, category, note, website, privacy) from server for other users
+    if (targetUser.id !== me.id) {
+      (async () => {
+        try {
+          const q = (targetUser.username || targetUser.id || '').replace(/^c_/, '');
+          const res = await fetch('/api/users/search?q=' + encodeURIComponent(q));
+          const data = await res.json();
+          if (data && data.success && Array.isArray(data.users) && data.users.length > 0) {
+            const cleanTargetUname = (targetUser.username || '').replace(/^@/, '').toLowerCase();
+            const cleanTargetId = (targetUser.id || '').replace(/^c_/, '');
+            const found = data.users.find(u =>
+              u.id === cleanTargetId ||
+              (u.username && u.username.replace(/^@/, '').toLowerCase() === cleanTargetUname)
+            );
+            if (found) {
+              const merged = {
+                ...targetUser,
+                id: found.id || targetUser.id,
+                name: found.name || targetUser.name,
+                username: (found.username || targetUser.username || '').replace(/^@/, ''),
+                category: found.category !== undefined ? found.category : (targetUser.category || ''),
+                bio: found.bio !== undefined ? found.bio : (targetUser.bio || ''),
+                avatar: found.avatar || targetUser.avatar || '',
+                avatar_color: found.avatar_color || targetUser.avatar_color || '#6366F1',
+                is_verified: found.is_verified !== undefined ? !!found.is_verified : !!targetUser.is_verified,
+                is_private: found.is_private !== undefined ? !!found.is_private : !!targetUser.is_private,
+                thought_note: found.thought_note !== undefined ? found.thought_note : (targetUser.thought_note || ''),
+                website: found.website !== undefined ? found.website : (targetUser.website || '')
+              };
+              if (currentViewedUserData && (currentViewedUserData.id === targetUser.id || currentViewedUserId === targetUser.id)) {
+                currentViewedUserData = merged;
+                _renderProfileView(merged);
+              }
+            }
+          }
+        } catch (e) { }
+      })();
+    }
   }
 
   // ── Close Profile ──
