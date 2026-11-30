@@ -398,6 +398,9 @@ const RadarManager = (() => {
       // Clean vibe and bio so there's no duplicate repeating text
       let vibeText = buddy.vibe || buddy.thought_note || '☕ Open for Chat';
       let bioText = buddy.bio || '';
+      if (vibeText === 'In my own private space ✨') {
+        vibeText = (buddy.thought_note && buddy.thought_note !== 'In my own private space ✨') ? buddy.thought_note : '☕ Open for Chat';
+      }
       if (bioText === 'In my own private space ✨' || bioText === vibeText) {
         bioText = '';
       }
