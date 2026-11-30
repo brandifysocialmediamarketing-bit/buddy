@@ -1383,19 +1383,26 @@ function handleRequest(req, res) {
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
 
     if (req.method === 'GET') {
-      const qUser = (parsedUrl.searchParams.get('userId') || parsedUrl.searchParams.get('user') || parsedUrl.searchParams.get('username') || '').trim();
+      const rawUserId = (parsedUrl.searchParams.get('userId') || parsedUrl.searchParams.get('user') || '').trim().replace(/^c_/, '');
+      const rawUsername = (parsedUrl.searchParams.get('username') || '').trim();
       const allPosts = loadPosts();
-      if (!qUser) {
+      if (!rawUserId && !rawUsername) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({ success: true, posts: allPosts }));
       }
-      const cleanQ = getCleanUserKey(qUser);
+      const cleanIdKey = rawUserId ? getCleanUserKey(rawUserId) : '';
+      const cleanUnameKey = rawUsername ? getCleanUserKey(rawUsername) : '';
       const filtered = allPosts.filter(p => {
         if (!p) return false;
-        if (p.user_id && String(p.user_id).trim() === qUser) return true;
-        if (p.author_id && String(p.author_id).trim() === qUser) return true;
-        if (p.user_username && getCleanUserKey(p.user_username) === cleanQ) return true;
-        if (p.author_username && getCleanUserKey(p.author_username) === cleanQ) return true;
+        const pUid = p.user_id ? String(p.user_id).trim() : '';
+        const pAid = p.author_id ? String(p.author_id).trim() : '';
+        const pUidClean = pUid ? getCleanUserKey(pUid) : '';
+        const pUnameClean = p.user_username ? getCleanUserKey(p.user_username) : '';
+        const pAnameClean = p.author_username ? getCleanUserKey(p.author_username) : '';
+
+        if (rawUserId && (pUid === rawUserId || pAid === rawUserId)) return true;
+        if (cleanIdKey && (pUidClean === cleanIdKey || pUnameClean === cleanIdKey || pAnameClean === cleanIdKey)) return true;
+        if (cleanUnameKey && (pUidClean === cleanUnameKey || pUnameClean === cleanUnameKey || pAnameClean === cleanUnameKey)) return true;
         return false;
       });
       res.writeHead(200, { 'Content-Type': 'application/json' });
