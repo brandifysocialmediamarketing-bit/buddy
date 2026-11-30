@@ -433,9 +433,19 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
             </button>
           ` : `
-            <button type="button" class="iph-btn-primary ${isFollowingTarget ? 'following' : ''}" id="iph-btn-follow" onclick="${isFollowingTarget ? `ProfileManager.openUnfollowSheet('${user.username || user.id}')` : `ProfileManager.toggleFollow('${user.username || user.id}')`}">
-              ${isFollowingTarget ? 'Following ▾' : (_isFollowing(user, me) ? 'Follow Back' : 'Follow')}
-            </button>
+            ${isFollowingTarget ? `
+              <button type="button" class="iph-btn-primary following" id="iph-btn-follow" onclick="ProfileManager.openUnfollowSheet('${user.username || user.id}')">
+                Following ▾
+              </button>
+            ` : (isRequested ? `
+              <button type="button" class="iph-btn-primary requested" id="iph-btn-follow" onclick="ProfileManager.cancelFollowRequest('${user.username || user.id}')">
+                Requested
+              </button>
+            ` : `
+              <button type="button" class="iph-btn-primary" id="iph-btn-follow" onclick="ProfileManager.toggleFollow('${user.username || user.id}')">
+                ${_isFollowing(user, me) ? 'Follow Back' : 'Follow'}
+              </button>
+            `)}
             <button type="button" class="iph-btn-secondary" onclick="ProfileManager.messageUser('${user.id}')">Message 💌</button>
             <button type="button" class="iph-btn-icon" onclick="ProfileManager.shareProfile()">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
