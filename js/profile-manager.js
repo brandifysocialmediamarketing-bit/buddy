@@ -752,18 +752,19 @@
       }
     }
     const key = _normalizeUserKey(targetUserOrKey);
+    const rawKey = String(targetUserOrKey).replace(/^@/, '').trim();
     // 1. Check currentViewedUserData if matching key
-    if (currentViewedUserData && _normalizeUserKey(currentViewedUserData) === key) {
+    if (currentViewedUserData && (_normalizeUserKey(currentViewedUserData) === key || currentViewedUserData.id === rawKey)) {
       return currentViewedUserData;
     }
-    // 2. Search social graph
+    // 2. Search social graph by normalized key OR direct id match
     const graph = _getSocialGraph();
     for (const list of Object.values(graph.following || {})) {
-      const found = list.find(u => _normalizeUserKey(u) === key);
+      const found = list.find(u => _normalizeUserKey(u) === key || u.id === rawKey);
       if (found) return found;
     }
     for (const list of Object.values(graph.followers || {})) {
-      const found = list.find(u => _normalizeUserKey(u) === key);
+      const found = list.find(u => _normalizeUserKey(u) === key || u.id === rawKey);
       if (found) return found;
     }
     return {
