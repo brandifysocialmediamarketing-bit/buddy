@@ -84,6 +84,17 @@
           msgs.scrollTop = msgs.scrollHeight;
         }
       }
+
+      // Prevent iOS Safari from pushing the auth/login screen off-screen on virtual keyboard focus
+      const authScreen = document.getElementById('auth-screen');
+      const isAuthActive = authScreen && !authScreen.classList.contains('hidden');
+      if (isAuthActive) {
+        if (window.scrollY !== 0 || window.pageYOffset !== 0) {
+          window.scrollTo(0, 0);
+        }
+        if (document.body.scrollTop !== 0) document.body.scrollTop = 0;
+        if (docEl.scrollTop !== 0) docEl.scrollTop = 0;
+      }
     } catch (err) {
       console.warn('[AdaptiveEngine] updateMetrics error:', err);
     }
