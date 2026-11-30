@@ -1343,6 +1343,63 @@ function handleRequest(req, res) {
     return res.end(JSON.stringify({ success: true, online: onlineList }));
   }
 
+  // ── RADAR ONLINE PUBLIC BUDDIES (GET /api/radar/buddies?userId=...) ──
+  if (reqPath === '/api/radar/buddies') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    const myId = (parsedUrl.searchParams.get('userId') || '').toLowerCase().trim();
+    const myUname = (parsedUrl.searchParams.get('username') || '').replace(/^@/, '').toLowerCase().trim();
+
+    const now = Date.now();
+    // 1. Get set of online user keys
+    const onlineSet = new Set();
+    for (const [key, val] of LIVE_ONLINE_USERS.entries()) {
+      if (now - val.lastSeen <= 35000) {
+        onlineSet.add(key.toLowerCase().trim());
+      }
+    }
+
+    // 2. Filter registered users: MUST be ONLINE and MUST be PUBLIC (not private)
+    const allUsers = loadRegisteredUsers();
+    const onlinePublicBuddies = [];
+
+    allUsers.forEach((u, i) => {
+      const uId = (u.id || '').toLowerCase().trim();
+      const uUname = (u.username || '').replace(/^@/, '').toLowerCase().trim();
+
+      // Skip requester themself
+      if ((myId && uId === myId) || (myUname && uUname === myUname)) return;
+
+      // STRICT PRIVACY CHECK: Only PUBLIC allowed (Reject private IDs)
+      if (u.is_private === true || u.is_private === 'true') return;
+
+      // STRICT ONLINE CHECK: Must be currently online in LIVE_ONLINE_USERS
+      const isOnline = onlineSet.has(uId) || onlineSet.has(uUname) || onlineSet.has('@' + uUname);
+      if (!isOnline) return;
+
+      onlinePublicBuddies.push({
+        id: u.id,
+        userId: u.id,
+        name: u.name || u.username,
+        username: u.username ? (u.username.startsWith('@') ? u.username : '@' + u.username) : '@buddy',
+        avatar_color: u.avatar_color || '#6366f1',
+        is_verified: !!u.is_verified,
+        is_private: false,
+        distance: `${(1.1 + ((i * 0.7) % 3.5)).toFixed(1)} km away`,
+        vibe: u.thought_note || '☕ Open for Chat',
+        category: (i % 2 === 0) ? 'chill' : 'couples',
+        bio: u.bio || 'BUDDY Community Member',
+        is_online: true
+      });
+    });
+
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ success: true, buddies: onlinePublicBuddies }));
+  }
+
   // 1. Resolve Image API endpoint (Resolves pin.it, Pinterest, Unsplash, Google URLs)
   if (reqPath === '/api/resolve-image') {
     const targetUrl = parsedUrl.searchParams.get('url');
