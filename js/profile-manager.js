@@ -1976,7 +1976,13 @@
         function openPostDetail(postId) {
           const me = _getCurrentUser();
           const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
-          const post = allPosts.find(p => p.id === postId);
+          let post = allPosts.find(p => p.id === postId);
+          if (!post) {
+            try {
+              const savedData = JSON.parse(localStorage.getItem('buddy_saved_posts_data_' + me.id) || '[]');
+              post = savedData.find(p => p && p.id === postId);
+            } catch (e) { }
+          }
 
           if (!post) return;
 
