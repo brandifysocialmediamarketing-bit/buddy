@@ -722,6 +722,18 @@
       followed_at: Date.now()
     };
 
+    // Instagram Private Account: Create follow request instead of immediate follow
+    if (targetUser.is_private && !graph.following[meKey]?.some(u => _normalizeUserKey(u) === targetKey)) {
+      _createFollowRequest(meClean, targetClean);
+      if (window.showToast) window.showToast(`📩 Follow request sent to @${targetClean.username}`);
+      if (btnEl) {
+        btnEl.className = 'isl-btn-action isl-btn-following requested';
+        btnEl.textContent = 'Requested';
+      }
+      _renderProfileView(currentViewedUserData || me);
+      return;
+    }
+
     if (!graph.following[meKey].some(u => _normalizeUserKey(u) === targetKey)) {
       graph.following[meKey].unshift(targetClean);
     }
