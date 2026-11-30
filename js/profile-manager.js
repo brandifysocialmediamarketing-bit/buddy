@@ -235,26 +235,49 @@
     } catch (e) { }
   }
 
-  // Sync posts for target user from Supabase or cloud storage
+  // Sync posts for target user from Supabase or server posts API
   async function _syncUserPosts(userId) {
     if (!userId) return;
     try {
+      let remotePosts = [];
+      // 1. Fetch from server posts API
+      try {
+        const resp = await fetch('/api/posts?userId=' + encodeURIComponent(userId));
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.success && Array.isArray(data.posts)) {
+            remotePosts = remotePosts.concat(data.posts);
+          }
+        }
+      } catch (e) { }
+
+      // 2. Also fetch from Supabase if available
       if (window.BuddySupabase && typeof window.BuddySupabase.getUserPosts === 'function') {
-        const remotePosts = await window.BuddySupabase.getUserPosts(userId);
-        if (Array.isArray(remotePosts) && remotePosts.length > 0) {
-          const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
-          let added = false;
-          remotePosts.forEach(rp => {
-            if (!allPosts.some(p => p.id === rp.id)) {
-              allPosts.unshift(rp);
-              added = true;
-            }
-          });
-          if (added) {
-            localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
-            if (currentViewedUserData && (currentViewedUserData.id === userId || currentViewedUserId === userId)) {
-              _renderProfileView(currentViewedUserData);
-            }
+        try {
+          const sbPosts = await window.BuddySupabase.getUserPosts(userId);
+          if (Array.isArray(sbPosts)) {
+            remotePosts = remotePosts.concat(sbPosts);
+          }
+        } catch (e) { }
+      }
+
+      if (remotePosts.length > 0) {
+        const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
+        let updated = false;
+        remotePosts.forEach(rp => {
+          if (!rp || !rp.id) return;
+          const existingIdx = allPosts.findIndex(p => p.id === rp.id);
+          if (existingIdx === -1) {
+            allPosts.unshift(rp);
+            updated = true;
+          } else {
+            allPosts[existingIdx] = { ...allPosts[existingIdx], ...rp };
+          }
+        });
+        if (updated) {
+          localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
+          if (currentViewedUserData && (currentViewedUserData.id === userId || currentViewedUserId === userId)) {
+            _renderProfileView(currentViewedUserData);
           }
         }
       }
