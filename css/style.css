@@ -3658,7 +3658,7 @@ body {
     width: 100% !important;
     max-width: 100% !important;
     padding: 6px 4px !important;
-    margin: auto 0 !important;
+    margin: 10px auto 30px auto !important;
   }
 
   .auth-card {
