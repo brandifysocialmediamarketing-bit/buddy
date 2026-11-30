@@ -964,6 +964,53 @@ create policy "Allow delete buddy backups" on public.buddy_system_backups for de
       }
     }
 
+    // Delete Single Backup (Local + Cloud)
+    window.deleteBackup = async function(id) {
+      if (!confirm(`Delete backup "${id}" permanently from local storage & cloud?`)) {
+        return;
+      }
+      try {
+        const res = await fetch('/api/system/backups/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id })
+        });
+        const data = await res.json();
+        if (data.success) {
+          fetchBackups();
+          fetchHealth();
+        } else {
+          alert('❌ Delete failed: ' + (data.error || 'Unknown error'));
+        }
+      } catch (e) {
+        alert('❌ Delete error: ' + e.message);
+      }
+    };
+
+    // Delete All Backups (Local + Cloud)
+    window.deleteAllBackups = async function() {
+      if (!confirm('⚠️ Are you sure you want to delete ALL backups from local storage & cloud to free up space?')) {
+        return;
+      }
+      try {
+        const res = await fetch('/api/system/backups/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ all: true })
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert(`✅ Deleted ${data.deletedLocal || 0} backup(s) from everywhere!`);
+          fetchBackups();
+          fetchHealth();
+        } else {
+          alert('❌ Delete all failed: ' + (data.error || 'Unknown error'));
+        }
+      } catch (e) {
+        alert('❌ Delete all error: ' + e.message);
+      }
+    };
+
     // Restore Backup Function
     window.restoreBackup = async function(id) {
       if (!confirm(`Are you sure you want to restore snapshot "${id}"? This will update registered users and quizzes to this point in time.`)) {
