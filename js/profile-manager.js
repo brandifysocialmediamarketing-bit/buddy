@@ -336,6 +336,7 @@
     const isFollowingTarget = _isFollowing(me, user);
     const isAcceptedFollower = isFollowingTarget || isMe;
     const isLockedPrivate = Boolean(user.is_private && !isAcceptedFollower);
+    const isRequested = _isFollowRequested(me.id, user.id);
 
     // Sync social graph in background
     _syncUserSocial(cleanUserUname || user.id);
