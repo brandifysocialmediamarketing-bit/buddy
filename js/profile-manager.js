@@ -2484,6 +2484,23 @@
     getUserHighlights,
     cancelFollowRequest,
     acceptFollowRequest,
-    rejectFollowRequest
+    rejectFollowRequest,
+    // Instagram Avatar & Notes Public Methods
+    handleAvatarClick,
+    openAvatarActionSheet,
+    closeAvatarActionSheet,
+    triggerAvatarFilePicker,
+    handleDirectAvatarUpload,
+    triggerAddStoryFromAvatar,
+    removeProfileAvatar,
+    handleNoteBubbleClick,
+    openNoteComposer,
+    closeNoteComposer,
+    handleNoteInput,
+    shareThoughtNote,
+    openNoteOptionsSheet,
+    closeNoteOptionsSheet,
+    openNoteComposerFromOptions,
+    deleteThoughtNote
   };
 })();
