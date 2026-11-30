@@ -1424,11 +1424,56 @@
           }
         }
 
-        // ── Create & Upload New Post (Photos & Videos) ──
+        // ── Create & Upload New Post (Instagram Aspect Ratios, Filters, Locations, Emojis) ──
+        let currentPostRatio = '1 / 1';
+        let currentPostFilter = 'none';
+
+        function setPostAspectRatio(ratio, btnEl) {
+          currentPostRatio = ratio;
+          const dz = document.getElementById('icp-dropzone');
+          if (dz) {
+            dz.style.aspectRatio = ratio;
+          }
+          document.querySelectorAll('.icp-ratio-btn').forEach(b => b.classList.remove('active'));
+          if (btnEl) btnEl.classList.add('active');
+        }
+
+        function setPostFilter(filterVal, btnEl) {
+          currentPostFilter = filterVal;
+          const prev = document.getElementById('icp-preview-box');
+          if (prev) {
+            const mediaEl = prev.querySelector('img, video');
+            if (mediaEl) {
+              mediaEl.style.filter = filterVal;
+            }
+          }
+          document.querySelectorAll('.icp-filter-pill').forEach(p => p.classList.remove('active'));
+          if (btnEl) btnEl.classList.add('active');
+        }
+
+        function appendCaptionEmoji(emoji) {
+          const captionInput = document.getElementById('icp-input-caption');
+          if (captionInput) {
+            captionInput.value = (captionInput.value || '') + emoji;
+            captionInput.focus();
+          }
+        }
+
+        function setQuickLocation(loc) {
+          const locInput = document.getElementById('icp-input-location');
+          if (locInput) {
+            locInput.value = loc;
+          }
+        }
+
         function openCreatePost() {
           const overlay = document.getElementById('insta-create-post-overlay');
           const container = document.getElementById('insta-create-post-content');
           if (!overlay || !container) return;
+
+          const me = _getCurrentUser();
+          currentPostRatio = '1 / 1';
+          currentPostFilter = 'none';
 
           container.innerHTML = `
       <div class="icp-head">
@@ -1438,7 +1483,24 @@
       </div>
 
       <div class="icp-body">
-        <div class="icp-dropzone" id="icp-dropzone" onclick="document.getElementById('icp-file-input').click()">
+        <!-- Author Row -->
+        <div class="icp-author-row">
+          <div class="icp-author-avatar" style="background:${me.avatar_color || '#f43f5e'};">
+            ${me.avatar ? `<img src="${me.avatar}" style="width:100%; height:100%; object-fit:cover;" />` : (me.name || 'U').charAt(0).toUpperCase()}
+          </div>
+          <div class="icp-author-name">@${_escapeHtml(me.username || me.name)}</div>
+        </div>
+
+        <!-- Aspect Ratio / Fraction Selector -->
+        <div class="icp-ratio-bar">
+          <button type="button" class="icp-ratio-btn active" onclick="ProfileManager.setPostAspectRatio('1 / 1', this)">1:1 Square</button>
+          <button type="button" class="icp-ratio-btn" onclick="ProfileManager.setPostAspectRatio('4 / 5', this)">4:5 Portrait</button>
+          <button type="button" class="icp-ratio-btn" onclick="ProfileManager.setPostAspectRatio('16 / 9', this)">16:9 Wide</button>
+          <button type="button" class="icp-ratio-btn" onclick="ProfileManager.setPostAspectRatio('auto', this)">Original</button>
+        </div>
+
+        <!-- Media Dropzone -->
+        <div class="icp-dropzone" id="icp-dropzone" onclick="document.getElementById('icp-file-input').click()" style="aspect-ratio: 1 / 1;">
           <input type="file" id="icp-file-input" accept="image/*,video/*" style="display:none;" onchange="ProfileManager.handlePostMediaUpload(this)" />
           <div id="icp-placeholder">
             <span style="font-size:44px;">📸</span>
@@ -1448,8 +1510,49 @@
           <div id="icp-preview-box" class="hidden"></div>
         </div>
 
+        <!-- Instagram Filters Strip -->
+        <div class="icp-filter-section-title">✨ INSTAGRAM FILTERS</div>
+        <div class="icp-filter-strip">
+          <button type="button" class="icp-filter-pill active" onclick="ProfileManager.setPostFilter('none', this)">Normal</button>
+          <button type="button" class="icp-filter-pill" onclick="ProfileManager.setPostFilter('contrast(1.2) saturate(1.3)', this)">Clarendon</button>
+          <button type="button" class="icp-filter-pill" onclick="ProfileManager.setPostFilter('contrast(1.15) saturate(1.25) sepia(0.15)', this)">Juno</button>
+          <button type="button" class="icp-filter-pill" onclick="ProfileManager.setPostFilter('contrast(1.05) saturate(1.15) brightness(1.08)', this)">Lark</button>
+          <button type="button" class="icp-filter-pill" onclick="ProfileManager.setPostFilter('contrast(1.1) saturate(1.2) sepia(0.2)', this)">Ludwig</button>
+          <button type="button" class="icp-filter-pill" onclick="ProfileManager.setPostFilter('grayscale(1) contrast(1.15) brightness(1.05)', this)">Moon (B&W)</button>
+          <button type="button" class="icp-filter-pill" onclick="ProfileManager.setPostFilter('saturate(0.85) sepia(0.35) brightness(1.05)', this)">Slumber</button>
+          <button type="button" class="icp-filter-pill" onclick="ProfileManager.setPostFilter('contrast(0.9) brightness(1.1) sepia(0.2)', this)">Gingham</button>
+        </div>
+
+        <!-- Caption & Emoji Strip -->
         <div class="icp-field-group">
           <textarea id="icp-input-caption" rows="3" placeholder="Write a caption & hashtags... #BUDDY #Moments"></textarea>
+          <div class="icp-emoji-bar">
+            <button type="button" class="icp-emoji-btn" onclick="ProfileManager.appendCaptionEmoji('❤️')">❤️</button>
+            <button type="button" class="icp-emoji-btn" onclick="ProfileManager.appendCaptionEmoji('🔥')">🔥</button>
+            <button type="button" class="icp-emoji-btn" onclick="ProfileManager.appendCaptionEmoji('✨')">✨</button>
+            <button type="button" class="icp-emoji-btn" onclick="ProfileManager.appendCaptionEmoji('🌴')">🌴</button>
+            <button type="button" class="icp-emoji-btn" onclick="ProfileManager.appendCaptionEmoji('📸')">📸</button>
+            <button type="button" class="icp-emoji-btn" onclick="ProfileManager.appendCaptionEmoji('⚡')">⚡</button>
+            <button type="button" class="icp-emoji-btn" onclick="ProfileManager.appendCaptionEmoji('☕')">☕</button>
+            <button type="button" class="icp-emoji-btn" onclick="ProfileManager.appendCaptionEmoji('🙌')">🙌</button>
+          </div>
+        </div>
+
+        <!-- Location & Tags -->
+        <div class="icp-meta-input-wrap">
+          <div>
+            <input type="text" id="icp-input-location" class="icp-meta-input" placeholder="📍 Add location (e.g. Mumbai, Goa Beach)" />
+            <div class="icp-quick-locs" style="margin-top:6px;">
+              <span class="icp-loc-chip" onclick="ProfileManager.setQuickLocation('Mumbai, India')">📍 Mumbai</span>
+              <span class="icp-loc-chip" onclick="ProfileManager.setQuickLocation('Goa Beach 🌴')">🌴 Goa Beach</span>
+              <span class="icp-loc-chip" onclick="ProfileManager.setQuickLocation('Delhi, India')">📍 Delhi</span>
+              <span class="icp-loc-chip" onclick="ProfileManager.setQuickLocation('Bengaluru 💻')">💻 Bengaluru</span>
+              <span class="icp-loc-chip" onclick="ProfileManager.setQuickLocation('Café Vibes ☕')">☕ Café Vibes</span>
+            </div>
+          </div>
+          <div>
+            <input type="text" id="icp-input-tags" class="icp-meta-input" placeholder="🏷️ Tag buddies (e.g. @keyur_007, @buddy_ai)" />
+          </div>
         </div>
       </div>
     `;
@@ -1469,10 +1572,11 @@
             if (ph) ph.classList.add('hidden');
             if (prev) {
               prev.classList.remove('hidden');
+              const filterStyle = currentPostFilter !== 'none' ? `filter:${currentPostFilter};` : '';
               if (isVideo) {
-                prev.innerHTML = `<video src="${e.target.result}" autoplay loop muted playsinline style="width:100%; height:100%; object-fit:cover;"></video>`;
+                prev.innerHTML = `<video src="${e.target.result}" autoplay loop muted playsinline style="width:100%; height:100%; object-fit:cover; ${filterStyle}"></video>`;
               } else {
-                prev.innerHTML = `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover;" />`;
+                prev.innerHTML = `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover; ${filterStyle}" />`;
               }
               prev.dataset.mediaUrl = e.target.result;
               prev.dataset.mediaType = isVideo ? 'video' : 'image';
@@ -1485,9 +1589,13 @@
         async function submitNewPost() {
           const prev = document.getElementById('icp-preview-box');
           const captionInput = document.getElementById('icp-input-caption');
+          const locInput = document.getElementById('icp-input-location');
+          const tagsInput = document.getElementById('icp-input-tags');
           const mediaUrl = prev ? prev.dataset.mediaUrl : null;
           const mediaType = prev ? (prev.dataset.mediaType || 'image') : 'image';
           const caption = captionInput ? captionInput.value.trim() : '';
+          const location = locInput ? locInput.value.trim() : '';
+          const tags = tagsInput ? tagsInput.value.trim() : '';
 
           if (!mediaUrl) {
             if (window.showToast) window.showToast('⚠️ Please choose a photo or video first');
@@ -1506,6 +1614,10 @@
             media_url: mediaUrl,
             media_type: mediaType,
             caption: caption,
+            aspect_ratio: currentPostRatio || '1 / 1',
+            filter: currentPostFilter || 'none',
+            location: location,
+            tags: tags,
             likes_count: 0,
             liked_by: [],
             comments_count: 0,
