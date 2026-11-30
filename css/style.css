@@ -15106,6 +15106,46 @@ body.keyboard-visible .chat-area {
   max-height: var(--app-vh, 100dvh) !important;
 }
 
+[data-keyboard="open"] #auth-screen:not(.hidden),
+body.keyboard-visible #auth-screen:not(.hidden) {
+  top: var(--app-top, 0px) !important;
+  bottom: auto !important;
+  height: var(--app-vh, 100dvh) !important;
+  max-height: var(--app-vh, 100dvh) !important;
+  min-height: 0 !important;
+  padding-top: 8px !important;
+  padding-bottom: 12px !important;
+}
+
+@media (max-width: 768px) {
+  [data-keyboard="open"] #auth-screen .auth-brand-center,
+  body.keyboard-visible #auth-screen .auth-brand-center {
+    margin-bottom: 6px !important;
+  }
+  [data-keyboard="open"] #auth-screen .auth-brand-center img,
+  body.keyboard-visible #auth-screen .auth-brand-center img {
+    max-height: 36px !important;
+  }
+  [data-keyboard="open"] #auth-screen .auth-heading,
+  body.keyboard-visible #auth-screen .auth-heading {
+    font-size: 18px !important;
+    margin-bottom: 2px !important;
+  }
+  [data-keyboard="open"] #auth-screen .auth-sub,
+  body.keyboard-visible #auth-screen .auth-sub {
+    display: none !important;
+  }
+  [data-keyboard="open"] #auth-screen .auth-card,
+  body.keyboard-visible #auth-screen .auth-card {
+    padding: 16px 14px !important;
+    margin-top: 4px !important;
+  }
+  [data-keyboard="open"] #auth-screen .field-group,
+  body.keyboard-visible #auth-screen .field-group {
+    margin-bottom: 10px !important;
+  }
+}
+
 [data-keyboard="open"] .composer,
 body.keyboard-visible .composer {
   margin-bottom: 4px !important;
