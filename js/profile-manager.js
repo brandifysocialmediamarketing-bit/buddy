@@ -408,21 +408,19 @@
           <!-- Avatar with Thought Note & Story Ring -->
           <div class="iph-avatar-col">
             ${user.thought_note ? `
-              <div class="iph-thought-bubble" onclick="${isMe ? 'ProfileManager.openEditProfile()' : ''}" title="${isMe ? 'Tap to edit note' : ''}">
+              <div class="iph-thought-bubble" onclick="${isMe ? 'ProfileManager.handleNoteBubbleClick()' : ''}" title="${isMe ? 'Tap to view note options' : ''}">
                 <span>${_escapeHtml(user.thought_note)}</span>
-                <div class="iph-thought-bubble-tail"></div>
               </div>
             ` : (isMe ? `
-              <div class="iph-thought-bubble empty" onclick="ProfileManager.openEditProfile()" title="Share a thought...">
+              <div class="iph-thought-bubble empty" onclick="ProfileManager.handleNoteBubbleClick()" title="Share a thought...">
                 <span>Note... 💭</span>
-                <div class="iph-thought-bubble-tail"></div>
               </div>
             ` : '')}
-            <div class="iph-avatar-ring">
+            <div class="iph-avatar-ring" onclick="ProfileManager.handleAvatarClick('${user.id}')" style="cursor:pointer;" title="${isMe ? 'Story or profile photo' : 'View story'}">
               <div class="iph-avatar-circle" style="background:${user.avatar_color || '#f43f5e'};">
                 ${user.avatar ? `<img src="${user.avatar}" alt="${user.name}" />` : initial}
               </div>
-              ${isMe ? `<div class="iph-avatar-badge-add" onclick="ProfileManager.openEditProfile()" title="Change photo">+</div>` : ''}
+              ${isMe ? `<div class="iph-avatar-badge-add" onclick="event.stopPropagation(); ProfileManager.openAvatarActionSheet();" title="Change photo or story">+</div>` : ''}
             </div>
           </div>
 
