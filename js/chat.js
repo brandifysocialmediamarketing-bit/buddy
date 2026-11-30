@@ -981,9 +981,13 @@ const ChatManager = (() => {
             _saveCachedConversations();
             _renderChatList();
 
-            // If recipient is currently inside this active chat, mark as seen in DB immediately
-            if (activeConvId === conv.id && !isMe && !isPendingReq && window.BuddySupabase && currentUser && currentUser.id) {
-              BuddySupabase.markConversationMessagesAsSeen(conv.id, currentUser.id);
+            // If recipient is currently inside this active chat AND tab is visible, mark as seen in DB with natural delay
+            if (activeConvId === conv.id && !isMe && !isPendingReq && window.BuddySupabase && currentUser && currentUser.id && typeof document !== 'undefined' && document.visibilityState === 'visible') {
+              setTimeout(() => {
+                if (activeConvId === conv.id && document.visibilityState === 'visible') {
+                  BuddySupabase.markConversationMessagesAsSeen(conv.id, currentUser.id);
+                }
+              }, 1500);
             }
           }
         }
