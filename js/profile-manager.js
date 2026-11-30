@@ -38,24 +38,24 @@
       try {
         const sess = localStorage.getItem('buddy-session');
         if (sess) u = JSON.parse(sess);
-      } catch (e) {}
+      } catch (e) { }
     }
     if (!u) {
       try {
         const authUser = localStorage.getItem('buddy_auth_user');
         if (authUser) u = JSON.parse(authUser);
-      } catch (e) {}
+      } catch (e) { }
     }
     if (!u) {
       try {
         const localProfile = localStorage.getItem('user_profile');
         if (localProfile) u = JSON.parse(localProfile);
-      } catch (e) {}
+      } catch (e) { }
     }
 
     if (u) {
-      const cleanUname = (u.username || '').replace(/^@/, '').trim() || 
-                         (u.name ? u.name.toLowerCase().replace(/\s+/g, '_') : 'user');
+      const cleanUname = (u.username || '').replace(/^@/, '').trim() ||
+        (u.name ? u.name.toLowerCase().replace(/\s+/g, '_') : 'user');
       return {
         id: u.id || 'usr_' + cleanUname,
         name: u.name || u.full_name || cleanUname,
@@ -126,14 +126,14 @@
           return parsed;
         }
       }
-    } catch (e) {}
+    } catch (e) { }
     return { followers: {}, following: {} };
   }
 
   function _saveSocialGraph(graph) {
     try {
       localStorage.setItem(STORAGE_KEY_SOCIAL_GRAPH, JSON.stringify(graph));
-    } catch (e) {}
+    } catch (e) { }
   }
 
   function _getFollowers(user) {
@@ -156,8 +156,11 @@
 
   function _isFollowing(me, targetUser) {
     const meKey = _normalizeUserKey(me);
+    const targetKey = _normalizeUserKey(targetUser);
+    if (!meKey || !targetKey || meKey === targetKey) return false;
     if (!meKey || !targetUser) return false;
     const following = _getFollowing(me);
+    return following.some(u => _normalizeUserKey(u) === targetKey);
     return following.some(u => _isUserMatch(u, targetUser));
   }
 
@@ -217,9 +220,19 @@
         graph.following[userKey] = data.following || [];
         _saveSocialGraph(graph);
 
+        // Instantly update stats row in DOM if this profile is open
+        if (currentViewedUserData && _normalizeUserKey(currentViewedUserData) === userKey) {
+          const statBoxes = document.querySelectorAll('.iph-stat-box');
+          if (statBoxes && statBoxes.length >= 3) {
+            const followersNum = statBoxes[1].querySelector('.iph-stat-num');
+            const followingNum = statBoxes[2].querySelector('.iph-stat-num');
+            if (followersNum) followersNum.textContent = (data.followers || []).length;
+            if (followingNum) followingNum.textContent = (data.following || []).length;
+          }
+        }
         _updateDomSocialStats(userKey);
       }
-    } catch (e) {}
+    } catch (e) { }
   }
 
   // Sync posts for target user from Supabase or cloud storage
@@ -245,7 +258,7 @@
           }
         }
       }
-    } catch (e) {}
+    } catch (e) { }
   }
 
   // ── Open My Profile ──
@@ -267,8 +280,8 @@
       targetUser = {
         id: fallbackData.id || currentViewedUserId,
         name: fallbackData.name || fallbackData.full_name || fallbackData.username || 'User',
-        username: (fallbackData.username || '').replace(/^@/, '') || 
-                  (fallbackData.name ? fallbackData.name.toLowerCase().replace(/\s+/g, '_') : 'user'),
+        username: (fallbackData.username || '').replace(/^@/, '') ||
+          (fallbackData.name ? fallbackData.name.toLowerCase().replace(/\s+/g, '_') : 'user'),
         bio: fallbackData.bio || '',
         avatar: fallbackData.avatar || fallbackData.avatar_url || '',
         avatar_color: fallbackData.avatar_color || fallbackData.color || '#6366F1',
@@ -298,7 +311,7 @@
             };
           }
         }
-      } catch (e) {}
+      } catch (e) { }
 
       // Check registered users via server
       if (!targetUser) {
@@ -320,7 +333,7 @@
               website: found.website || ''
             };
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       // Final fallback
@@ -390,7 +403,7 @@
       }
     }
     if (verifiedBadgeEl) {
-      verifiedBadgeEl.innerHTML = user.is_verified 
+      verifiedBadgeEl.innerHTML = user.is_verified
         ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="#0095F6" style="vertical-align:middle; margin-left:3px;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>`
         : '';
     }
@@ -695,7 +708,7 @@
         try {
           const parsed = JSON.parse(trimmed);
           if (parsed && (parsed.id || parsed.username)) return parsed;
-        } catch (e) {}
+        } catch (e) { }
       }
     }
     const key = _normalizeUserKey(targetUserOrKey);
@@ -755,119 +768,132 @@
     };
 
     // Instagram Private Account: Create follow request instead of immediate follow
-    if (targetUser.is_private && !graph.following[meKey]?.some(u => _isUserMatch(u, targetClean))) {
-      _createFollowRequest(meClean, targetClean);
-      if (window.showToast) window.showToast(`📩 Follow request sent to @${targetClean.username}`);
-      if (btnEl) {
-        btnEl.className = 'isl-btn-action isl-btn-following requested';
-        btnEl.textContent = 'Requested';
+    if (targetUser.is_private && !graph.following[meKey]?.some(u => _normalizeUserKey(u) === targetKey)) {
+      if (targetUser.is_private && !graph.following[meKey]?.some(u => _isUserMatch(u, targetClean))) {
+        _createFollowRequest(meClean, targetClean);
+        if (window.showToast) window.showToast(`📩 Follow request sent to @${targetClean.username}`);
+        if (btnEl) {
+          btnEl.className = 'isl-btn-action isl-btn-following requested';
+          btnEl.textContent = 'Requested';
+        }
+        _renderProfileView(currentViewedUserData || me);
+        return;
       }
-      _renderProfileView(currentViewedUserData || me);
-      return;
-    }
 
-    if (!graph.following[meKey].some(u => _isUserMatch(u, targetClean))) {
-      graph.following[meKey].unshift(targetClean);
-    }
-    if (!graph.followers[targetKey].some(u => _isUserMatch(u, meClean))) {
-      graph.followers[targetKey].unshift(meClean);
-    }
-    _saveSocialGraph(graph);
+      if (!graph.following[meKey].some(u => _normalizeUserKey(u) === targetKey)) {
+        if (!graph.following[meKey].some(u => _isUserMatch(u, targetClean))) {
+          graph.following[meKey].unshift(targetClean);
+        }
+        if (!graph.followers[targetKey].some(u => _normalizeUserKey(u) === meKey)) {
+          if (!graph.followers[targetKey].some(u => _isUserMatch(u, meClean))) {
+            graph.followers[targetKey].unshift(meClean);
+          }
+          _saveSocialGraph(graph);
 
-    // Instantly update UI DOM counters
-    _updateDomSocialStats(meKey);
-    _updateDomSocialStats(targetKey);
+          // Push to server social API
+          fetch('/api/users/follow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ followerUser: meClean, targetUser: targetClean, action: 'follow' })
+          }).catch(() => { });
+          // Instantly update UI DOM counters
+          _updateDomSocialStats(meKey);
+          _updateDomSocialStats(targetKey);
 
-    if (btnEl) {
-      btnEl.className = 'isl-btn-action isl-btn-following';
-      btnEl.textContent = 'Following';
-      const encoded = encodeURIComponent(JSON.stringify(targetClean));
-      btnEl.onclick = (e) => {
-        e.stopPropagation();
-        openUnfollowSheet(decodeURIComponent(encoded), btnEl);
-      };
-    }
+          if (btnEl) {
+            btnEl.className = 'isl-btn-action isl-btn-following';
+            btnEl.textContent = 'Following';
+            const encoded = encodeURIComponent(JSON.stringify(targetClean));
+            btnEl.onclick = (e) => {
+              e.stopPropagation();
+              openUnfollowSheet(decodeURIComponent(encoded), btnEl);
+            };
+          }
 
-    if (currentSocialModalUserKey) {
-      _renderSocialListRowsOnly();
-    }
+          if (currentSocialModalUserKey) {
+            _renderSocialListRowsOnly();
+          }
 
-    if (window.showToast) window.showToast(`✅ Following @${targetClean.username}`);
+          if (window.showToast) window.showToast(`✅ Following @${targetClean.username}`);
 
-    try {
-      await fetch('/api/users/follow', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ followerUser: meClean, targetUser: targetClean, action: 'follow' })
-      });
-    } catch (e) {}
+          try {
+            await fetch('/api/users/follow', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ followerUser: meClean, targetUser: targetClean, action: 'follow' })
+            });
+          } catch (e) { }
 
-    // Notify target in Activity Manager
-    if (window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
-      window.ActivityManager.addActivity({
-        type: 'follow',
-        sender_id: me.id,
-        sender_name: me.name,
-        sender_username: me.username,
-        sender_color: me.avatar_color,
-        sender_verified: me.is_verified,
-        text: 'started following you.'
-      });
-    }
+          // Notify target in Activity Manager
+          if (window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
+            window.ActivityManager.addActivity({
+              type: 'follow',
+              sender_id: me.id,
+              sender_name: me.name,
+              sender_username: me.username,
+              sender_color: me.avatar_color,
+              sender_verified: me.is_verified,
+              text: 'started following you.'
+            });
+          }
 
-    _renderProfileView(currentViewedUserData || me);
-  }
+          if (window.showToast) window.showToast(`✅ Following @${targetClean.username}`);
 
-  // ── Instagram Unfollow Action Sheet ──
-  function openUnfollowSheet(targetUserOrKey, btnEl = null) {
-    const targetUser = _resolveTargetUser(targetUserOrKey);
-    if (!targetUser) return;
-    pendingUnfollowTarget = targetUser;
-    pendingUnfollowButtonEl = btnEl;
+          if (btnEl) {
+            btnEl.className = 'isl-btn-action isl-btn-following';
+            btnEl.textContent = 'Following';
+            const encoded = encodeURIComponent(JSON.stringify(targetClean));
+            btnEl.onclick = (e) => {
+              e.stopPropagation();
+              openUnfollowSheet(decodeURIComponent(encoded), btnEl);
+            };
+          }
 
-    const overlay = document.getElementById('insta-unfollow-overlay');
-    const avatarEl = document.getElementById('ius-avatar');
-    const usernameEl = document.getElementById('ius-username');
-    if (!overlay) return;
+          _renderProfileView(currentViewedUserData || me);
+          if (currentSocialModalUserKey) {
+            _renderSocialListRowsOnly();
+          }
+        }
 
-    const uname = (targetUser.username || targetUser.name || 'user').replace(/^@/, '');
-    if (usernameEl) usernameEl.textContent = `@${uname}`;
+        // ── Instagram Unfollow Action Sheet ──
+        function openUnfollowSheet(targetUserOrKey, btnEl = null) {
+          const targetUser = _resolveTargetUser(targetUserOrKey);
+          if (!targetUser) return;
+          pendingUnfollowTarget = targetUser;
+          pendingUnfollowButtonEl = btnEl;
 
-    if (avatarEl) {
-      avatarEl.style.backgroundColor = targetUser.avatar_color || '#6366F1';
-      if (targetUser.avatar) {
-        avatarEl.innerHTML = `<img src="${targetUser.avatar}" alt="${_escapeHtml(uname)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
-      } else {
-        avatarEl.textContent = (uname || 'U').charAt(0).toUpperCase();
-      }
-    }
+          const overlay = document.getElementById('insta-unfollow-overlay');
+          const avatarEl = document.getElementById('ius-avatar');
+          const usernameEl = document.getElementById('ius-username');
+          if (!overlay) return;
 
-    overlay.classList.remove('hidden');
-  }
+          const uname = (targetUser.username || targetUser.name || 'user').replace(/^@/, '');
+          if (usernameEl) usernameEl.textContent = `@${uname}`;
 
-  function closeUnfollowSheet() {
-    const overlay = document.getElementById('insta-unfollow-overlay');
-    if (overlay) overlay.classList.add('hidden');
-    pendingUnfollowTarget = null;
-    pendingUnfollowButtonEl = null;
-  }
+          if (avatarEl) {
+            avatarEl.style.backgroundColor = targetUser.avatar_color || '#6366F1';
+            if (targetUser.avatar) {
+              avatarEl.innerHTML = `<img src="${targetUser.avatar}" alt="${_escapeHtml(uname)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+            } else {
+              avatarEl.textContent = (uname || 'U').charAt(0).toUpperCase();
+            }
+          }
 
-  async function executeUnfollow() {
-    if (!pendingUnfollowTarget) return;
-    const targetUser = pendingUnfollowTarget;
-    const btnEl = pendingUnfollowButtonEl;
-    closeUnfollowSheet();
+          overlay.classList.remove('hidden');
+        }
 
-    const me = _getCurrentUser();
-    const meKey = _normalizeUserKey(me);
-    const targetKey = _normalizeUserKey(targetUser);
-    const uname = (targetUser.username || targetUser.name || targetKey).replace(/^@/, '');
+        function closeUnfollowSheet() {
+          const overlay = document.getElementById('insta-unfollow-overlay');
+          if (overlay) overlay.classList.add('hidden');
+          pendingUnfollowTarget = null;
+          pendingUnfollowButtonEl = null;
+        }
 
-    // 1. Immediately update local social graph
-    const graph = _getSocialGraph();
-    graph.following[meKey] = (graph.following[meKey] || []).filter(u => !_isUserMatch(u, targetUser));
-    graph.followers[targetKey] = (graph.followers[targetKey] || []).filter(u => !_isUserMatch(u, me));
-    _saveSocialGraph(graph);
+        async function executeUnfollow() {
+          if (!pendingUnfollowTarget) return;
+          const targetUser = pendingUnfollowTarget;
+          const btnEl = pendingUnfollowButtonEl;
+          closeUnfollowSheet();
 
     // Also sync me.following inside user_profile and buddy_user storage
     if (me) {
@@ -885,183 +911,220 @@
       } catch (e) {}
     }
 
-    // 2. Instantly update UI DOM counters & rows
-    _updateDomSocialStats(meKey);
-    _updateDomSocialStats(targetKey);
+          const me = _getCurrentUser();
+          const meKey = _normalizeUserKey(me);
+          const targetKey = _normalizeUserKey(targetUser);
+          const uname = (targetUser.username || targetUser.name || targetKey).replace(/^@/, '');
 
-    if (btnEl) {
-      btnEl.className = 'isl-btn-action isl-btn-follow';
-      const doesTargetFollowMe = _isFollowing(targetUser, me);
-      btnEl.textContent = doesTargetFollowMe ? 'Follow Back' : 'Follow';
-      const encoded = encodeURIComponent(JSON.stringify(targetUser));
-      btnEl.onclick = (e) => {
-        e.stopPropagation();
-        toggleFollow(decodeURIComponent(encoded), btnEl);
-      };
-    }
+          // 1. Immediately update local social graph
+          const graph = _getSocialGraph();
+          graph.following[meKey] = (graph.following[meKey] || []).filter(u => _normalizeUserKey(u) !== targetKey);
+          graph.followers[targetKey] = (graph.followers[targetKey] || []).filter(u => _normalizeUserKey(u) !== meKey);
+          graph.following[meKey] = (graph.following[meKey] || []).filter(u => !_isUserMatch(u, targetUser));
+          graph.followers[targetKey] = (graph.followers[targetKey] || []).filter(u => !_isUserMatch(u, me));
+          _saveSocialGraph(graph);
 
-    if (currentSocialModalUserKey) {
-      _renderSocialListRowsOnly();
-    }
+          fetch('/api/users/follow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ followerUser: me, targetUser: targetUser, action: 'unfollow' })
+          }).catch(() => { });
+          // 2. Instantly update UI DOM counters & rows
+          _updateDomSocialStats(meKey);
+          _updateDomSocialStats(targetKey);
 
-    if (window.showToast) window.showToast(`Unfollowed @${uname}`);
+          if (window.showToast) window.showToast(`Unfollowed @${uname}`);
 
-    // 3. Sync with server (awaited so server commits changes)
-    try {
-      await fetch('/api/users/follow', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ followerUser: me, targetUser: targetUser, action: 'unfollow' })
-      });
-    } catch (e) {}
+          if (btnEl) {
+            btnEl.className = 'isl-btn-action isl-btn-follow';
+            const doesTargetFollowMe = _isFollowing(targetUser, me);
+            btnEl.textContent = doesTargetFollowMe ? 'Follow Back' : 'Follow';
+            const encoded = encodeURIComponent(JSON.stringify(targetUser));
+            btnEl.onclick = (e) => {
+              e.stopPropagation();
+              toggleFollow(decodeURIComponent(encoded), btnEl);
+            };
+          }
 
-    // 4. Update profile view
-    if (currentViewedUserData) {
-      _renderProfileView(currentViewedUserData);
-    } else {
-      _renderProfileView(me);
-    }
-  }
+          if (currentSocialModalUserKey) {
+            _renderSocialListRowsOnly();
+          }
 
-  // Alias for backward-compat
-  function confirmUnfollow(targetUserKey) {
-    openUnfollowSheet(targetUserKey);
-  }
+          if (window.showToast) window.showToast(`Unfollowed @${uname}`);
 
-  // ── Instagram Remove Follower Sheet ──
-  function openRemoveFollowerSheet(targetUserOrKey) {
-    const targetUser = _resolveTargetUser(targetUserOrKey);
-    if (!targetUser) return;
-    pendingRemoveFollowerTarget = targetUser;
+          // 3. Sync with server (awaited so server commits changes)
+          try {
+            await fetch('/api/users/follow', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ followerUser: me, targetUser: targetUser, action: 'unfollow' })
+            });
+          } catch (e) { }
 
-    const overlay = document.getElementById('insta-remove-follower-overlay');
-    const avatarEl = document.getElementById('ius-remove-avatar');
-    const descEl = document.getElementById('ius-remove-desc');
-    if (!overlay) return;
+          // 4. Update profile view
+          if (currentViewedUserData) {
+            _renderProfileView(currentViewedUserData);
+          } else {
+            _renderProfileView(me);
+          }
 
-    const uname = (targetUser.username || targetUser.name || 'user').replace(/^@/, '');
-    if (descEl) {
-      descEl.textContent = `Instagram won't tell @${uname} that they were removed from your followers.`;
-    }
+          if (currentSocialModalUserKey) {
+            _renderSocialListRowsOnly();
+          }
+        }
 
-    if (avatarEl) {
-      avatarEl.style.backgroundColor = targetUser.avatar_color || '#6366F1';
-      if (targetUser.avatar) {
-        avatarEl.innerHTML = `<img src="${targetUser.avatar}" alt="${_escapeHtml(uname)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
-      } else {
-        avatarEl.textContent = (uname || 'U').charAt(0).toUpperCase();
-      }
-    }
+        // Alias for backward-compat
+        function confirmUnfollow(targetUserKey) {
+          openUnfollowSheet(targetUserKey);
+        }
 
-    overlay.classList.remove('hidden');
-  }
+        // ── Instagram Remove Follower Sheet ──
+        function openRemoveFollowerSheet(targetUserOrKey) {
+          const targetUser = _resolveTargetUser(targetUserOrKey);
+          if (!targetUser) return;
+          pendingRemoveFollowerTarget = targetUser;
 
-  function closeRemoveFollowerSheet() {
-    const overlay = document.getElementById('insta-remove-follower-overlay');
-    if (overlay) overlay.classList.add('hidden');
-    pendingRemoveFollowerTarget = null;
-  }
+          const overlay = document.getElementById('insta-remove-follower-overlay');
+          const avatarEl = document.getElementById('ius-remove-avatar');
+          const descEl = document.getElementById('ius-remove-desc');
+          if (!overlay) return;
 
-  async function executeRemoveFollower() {
-    if (!pendingRemoveFollowerTarget) return;
-    const targetUser = pendingRemoveFollowerTarget;
-    closeRemoveFollowerSheet();
+          const uname = (targetUser.username || targetUser.name || 'user').replace(/^@/, '');
+          if (descEl) {
+            descEl.textContent = `Instagram won't tell @${uname} that they were removed from your followers.`;
+          }
 
-    const me = _getCurrentUser();
-    const meKey = _normalizeUserKey(me);
-    const fKey = _normalizeUserKey(targetUser);
-    const uname = (targetUser.username || targetUser.name || fKey).replace(/^@/, '');
+          if (avatarEl) {
+            avatarEl.style.backgroundColor = targetUser.avatar_color || '#6366F1';
+            if (targetUser.avatar) {
+              avatarEl.innerHTML = `<img src="${targetUser.avatar}" alt="${_escapeHtml(uname)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+            } else {
+              avatarEl.textContent = (uname || 'U').charAt(0).toUpperCase();
+            }
+          }
 
-    const graph = _getSocialGraph();
-    graph.followers[meKey] = (graph.followers[meKey] || []).filter(u => !_isUserMatch(u, targetUser));
-    graph.following[fKey] = (graph.following[fKey] || []).filter(u => !_isUserMatch(u, me));
-    _saveSocialGraph(graph);
+          overlay.classList.remove('hidden');
+        }
 
-    _updateDomSocialStats(meKey);
-    _updateDomSocialStats(fKey);
+        function closeRemoveFollowerSheet() {
+          const overlay = document.getElementById('insta-remove-follower-overlay');
+          if (overlay) overlay.classList.add('hidden');
+          pendingRemoveFollowerTarget = null;
+        }
 
-    if (currentSocialModalUserKey) {
-      _renderSocialListRowsOnly();
-    }
+        async function executeRemoveFollower() {
+          if (!pendingRemoveFollowerTarget) return;
+          const targetUser = pendingRemoveFollowerTarget;
+          closeRemoveFollowerSheet();
 
-    if (window.showToast) window.showToast(`Removed @${uname}`);
+          const me = _getCurrentUser();
+          const meKey = _normalizeUserKey(me);
+          const fKey = _normalizeUserKey(targetUser);
+          const uname = (targetUser.username || targetUser.name || fKey).replace(/^@/, '');
 
-    try {
-      await fetch('/api/users/follow', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          followerUser: { id: meKey, username: meKey },
-          targetUser: { id: fKey, username: fKey },
-          action: 'remove_follower'
-        })
-      });
-    } catch (e) {}
+          const graph = _getSocialGraph();
+          graph.followers[meKey] = (graph.followers[meKey] || []).filter(u => _normalizeUserKey(u) !== fKey);
+          graph.following[fKey] = (graph.following[fKey] || []).filter(u => _normalizeUserKey(u) !== meKey);
+          graph.followers[meKey] = (graph.followers[meKey] || []).filter(u => !_isUserMatch(u, targetUser));
+          graph.following[fKey] = (graph.following[fKey] || []).filter(u => !_isUserMatch(u, me));
+          _saveSocialGraph(graph);
 
-    _renderProfileView(me);
-  }
+          fetch('/api/users/follow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              followerUser: { id: meKey, username: meKey },
+              targetUser: { id: fKey, username: fKey },
+              action: 'remove_follower'
+            })
+          }).catch(() => { });
+          _updateDomSocialStats(meKey);
+          _updateDomSocialStats(fKey);
 
-  // Alias for backward-compat
-  function removeFollower(followerUserKey) {
-    openRemoveFollowerSheet(followerUserKey);
-  }
+          if (window.showToast) window.showToast(`Removed @${uname}`);
+          _renderProfileView(me);
+          if (currentSocialModalUserKey) {
+            _renderSocialListRowsOnly();
+          }
 
-  // ── Instagram Followers / Following Modal ──
-  function openFollowersModal(userKey) {
-    const me = _getCurrentUser();
-    currentSocialModalUserKey = _normalizeUserKey(userKey || currentViewedUserData || me);
-    currentSocialModalTab = 'followers';
-    currentSocialSearchTerm = '';
-    const overlay = document.getElementById('insta-social-list-overlay');
-    if (overlay) overlay.classList.remove('hidden');
-    _renderSocialListModalContent();
-  }
+          if (window.showToast) window.showToast(`Removed @${uname}`);
 
-  function openFollowingModal(userKey) {
-    const me = _getCurrentUser();
-    currentSocialModalUserKey = _normalizeUserKey(userKey || currentViewedUserData || me);
-    currentSocialModalTab = 'following';
-    currentSocialSearchTerm = '';
-    const overlay = document.getElementById('insta-social-list-overlay');
-    if (overlay) overlay.classList.remove('hidden');
-    _renderSocialListModalContent();
-  }
+          try {
+            await fetch('/api/users/follow', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                followerUser: { id: meKey, username: meKey },
+                targetUser: { id: fKey, username: fKey },
+                action: 'remove_follower'
+              })
+            });
+          } catch (e) { }
 
-  function closeSocialListModal() {
-    const overlay = document.getElementById('insta-social-list-overlay');
-    if (overlay) overlay.classList.add('hidden');
-    currentSocialModalUserKey = null;
-    const me = _getCurrentUser();
-    _renderProfileView(currentViewedUserData || me);
-  }
+          _renderProfileView(me);
+        }
 
-  function switchSocialTab(tab) {
-    currentSocialModalTab = tab;
-    currentSocialSearchTerm = '';
-    _renderSocialListModalContent();
-  }
+        // Alias for backward-compat
+        function removeFollower(followerUserKey) {
+          openRemoveFollowerSheet(followerUserKey);
+        }
 
-  function filterSocialList(query) {
-    currentSocialSearchTerm = (query || '').toLowerCase().trim();
-    _renderSocialListRowsOnly();
-  }
+        // ── Instagram Followers / Following Modal ──
+        function openFollowersModal(userKey) {
+          const me = _getCurrentUser();
+          currentSocialModalUserKey = _normalizeUserKey(userKey || currentViewedUserData || me);
+          currentSocialModalTab = 'followers';
+          currentSocialSearchTerm = '';
+          const overlay = document.getElementById('insta-social-list-overlay');
+          if (overlay) overlay.classList.remove('hidden');
+          _renderSocialListModalContent();
+        }
 
-  function _renderSocialListModalContent() {
-    const container = document.getElementById('insta-social-list-content');
-    if (!container) return;
+        function openFollowingModal(userKey) {
+          const me = _getCurrentUser();
+          currentSocialModalUserKey = _normalizeUserKey(userKey || currentViewedUserData || me);
+          currentSocialModalTab = 'following';
+          currentSocialSearchTerm = '';
+          const overlay = document.getElementById('insta-social-list-overlay');
+          if (overlay) overlay.classList.remove('hidden');
+          _renderSocialListModalContent();
+        }
 
-    const me = _getCurrentUser();
-    const meKey = _normalizeUserKey(me);
-    const targetKey = currentSocialModalUserKey || meKey;
-    const isTargetMe = targetKey === meKey;
+        function closeSocialListModal() {
+          const overlay = document.getElementById('insta-social-list-overlay');
+          if (overlay) overlay.classList.add('hidden');
+          currentSocialModalUserKey = null;
+          const me = _getCurrentUser();
+          _renderProfileView(currentViewedUserData || me);
+        }
 
-    const graph = _getSocialGraph();
-    const followers = graph.followers[targetKey] || [];
-    const following = graph.following[targetKey] || [];
+        function switchSocialTab(tab) {
+          currentSocialModalTab = tab;
+          currentSocialSearchTerm = '';
+          _renderSocialListModalContent();
+        }
 
-    const activeList = currentSocialModalTab === 'followers' ? followers : following;
+        function filterSocialList(query) {
+          currentSocialSearchTerm = (query || '').toLowerCase().trim();
+          _renderSocialListRowsOnly();
+        }
 
-    container.innerHTML = `
+        function _renderSocialListModalContent() {
+          const container = document.getElementById('insta-social-list-content');
+          if (!container) return;
+
+          const me = _getCurrentUser();
+          const meKey = _normalizeUserKey(me);
+          const targetKey = currentSocialModalUserKey || meKey;
+          const isTargetMe = targetKey === meKey;
+
+          const graph = _getSocialGraph();
+          const followers = graph.followers[targetKey] || [];
+          const following = graph.following[targetKey] || [];
+
+          const activeList = currentSocialModalTab === 'followers' ? followers : following;
+
+          container.innerHTML = `
       <div class="isl-header">
         <button type="button" class="isl-close-btn" onclick="ProfileManager.closeSocialListModal()" title="Back">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
@@ -1088,77 +1151,78 @@
       </div>
     `;
 
-    _renderSocialListRowsOnly();
-  }
+          _renderSocialListRowsOnly();
+        }
 
-  function _renderSocialListRowsOnly() {
-    const rowsContainer = document.getElementById('isl-rows-container');
-    if (!rowsContainer) return;
+        function _renderSocialListRowsOnly() {
+          const rowsContainer = document.getElementById('isl-rows-container');
+          if (!rowsContainer) return;
 
-    const me = _getCurrentUser();
-    const meKey = _normalizeUserKey(me);
-    const targetKey = currentSocialModalUserKey || meKey;
-    const isTargetMe = targetKey === meKey;
+          const me = _getCurrentUser();
+          const meKey = _normalizeUserKey(me);
+          const targetKey = currentSocialModalUserKey || meKey;
+          const isTargetMe = targetKey === meKey;
 
-    const graph = _getSocialGraph();
-    const followers = graph.followers[targetKey] || [];
-    const following = graph.following[targetKey] || [];
-    const rawList = currentSocialModalTab === 'followers' ? followers : following;
+          const graph = _getSocialGraph();
+          const rawList = currentSocialModalTab === 'followers' ? (graph.followers[targetKey] || []) : (graph.following[targetKey] || []);
+          const followers = graph.followers[targetKey] || [];
+          const following = graph.following[targetKey] || [];
+          const rawList = currentSocialModalTab === 'followers' ? followers : following;
 
-    // Update Tab Counters in Modal Header
-    const tabBtns = document.querySelectorAll('.isl-tab');
-    if (tabBtns && tabBtns.length >= 2) {
-      tabBtns[0].textContent = `${followers.length} Followers`;
-      tabBtns[1].textContent = `${following.length} Following`;
-    }
+          // Update Tab Counters in Modal Header
+          const tabBtns = document.querySelectorAll('.isl-tab');
+          if (tabBtns && tabBtns.length >= 2) {
+            tabBtns[0].textContent = `${followers.length} Followers`;
+            tabBtns[1].textContent = `${following.length} Following`;
+          }
 
-    let list = rawList;
-    if (currentSocialSearchTerm) {
-      list = rawList.filter(u => {
-        const uname = (u.username || '').toLowerCase();
-        const name = (u.name || '').toLowerCase();
-        return uname.includes(currentSocialSearchTerm) || name.includes(currentSocialSearchTerm);
-      });
-    }
+          let list = rawList;
+          if (currentSocialSearchTerm) {
+            list = rawList.filter(u => {
+              const uname = (u.username || '').toLowerCase();
+              const name = (u.name || '').toLowerCase();
+              return uname.includes(currentSocialSearchTerm) || name.includes(currentSocialSearchTerm);
+            });
+          }
 
-    if (list.length === 0) {
-      rowsContainer.innerHTML = `
+          if (list.length === 0) {
+            rowsContainer.innerHTML = `
         <div class="isl-empty-box">
           <div class="isl-empty-icon">${currentSocialModalTab === 'followers' ? '👥' : '✨'}</div>
           <div style="font-size:16px;font-weight:700;color:#fff;">No ${currentSocialModalTab} yet</div>
           <div style="font-size:13px;color:#8E8E93;">${currentSocialSearchTerm ? 'No users matching your search.' : `When people follow @${targetKey}, they'll show up here.`}</div>
         </div>
       `;
-      return;
-    }
+            return;
+          }
 
-    rowsContainer.innerHTML = list.map(u => {
-      const uKey = _normalizeUserKey(u);
-      const isThisUserMe = uKey === meKey;
-      const amIFollowingThisUser = _isFollowing(me, u);
-      const initial = (u.name || u.username || 'U').charAt(0).toUpperCase();
+          rowsContainer.innerHTML = list.map(u => {
+            const uKey = _normalizeUserKey(u);
+            const isThisUserMe = uKey === meKey;
+            const amIFollowingThisUser = _isFollowing(me, u);
+            const initial = (u.name || u.username || 'U').charAt(0).toUpperCase();
 
-      let actionBtnHtml = '';
-      const encodedUser = encodeURIComponent(JSON.stringify(u));
-      if (isTargetMe) {
-        if (currentSocialModalTab === 'followers') {
-          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-remove" onclick="ProfileManager.openRemoveFollowerSheet(decodeURIComponent('${encodedUser}'))">Remove</button>`;
-        } else {
-          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.openUnfollowSheet(decodeURIComponent('${encodedUser}'), this)">Following</button>`;
-        }
-      } else {
-        if (isThisUserMe) {
-          actionBtnHtml = `<span style="font-size:12.5px;color:#8E8E93;padding:6px 12px;font-weight:600;">You</span>`;
-        } else if (amIFollowingThisUser) {
-          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.openUnfollowSheet(decodeURIComponent('${encodedUser}'), this)">Following</button>`;
-        } else {
-          const targetFollowsMe = _isFollowing(u, me);
-          const followLabel = targetFollowsMe ? 'Follow Back' : 'Follow';
-          actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-follow" onclick="ProfileManager.toggleFollow(decodeURIComponent('${encodedUser}'), this)">${followLabel}</button>`;
-        }
-      }
+            let actionBtnHtml = '';
+            const encodedUser = encodeURIComponent(JSON.stringify(u));
+            if (isTargetMe) {
+              if (currentSocialModalTab === 'followers') {
+                actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-remove" onclick="ProfileManager.openRemoveFollowerSheet(decodeURIComponent('${encodedUser}'))">Remove</button>`;
+              } else {
+                actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.openUnfollowSheet(decodeURIComponent('${encodedUser}'), this)">Following</button>`;
+              }
+            } else {
+              if (isThisUserMe) {
+                actionBtnHtml = `<span style="font-size:12.5px;color:#8E8E93;padding:6px 12px;font-weight:600;">You</span>`;
+              } else if (amIFollowingThisUser) {
+                actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.openUnfollowSheet(decodeURIComponent('${encodedUser}'), this)">Following</button>`;
+              } else {
+                const targetFollowsMe = _isFollowing(u, me);
+                const followLabel = targetFollowsMe ? 'Follow Back' : 'Follow';
+                actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-follow" onclick="ProfileManager.toggleFollow(decodeURIComponent('${encodedUser}'), this)">${followLabel}</button>`;
+              }
+            }
 
-      return `
+            return `
         <div class="isl-user-row">
           <div class="isl-user-left" onclick="ProfileManager.openUserProfile('${u.id}', ${JSON.stringify(u).replace(/"/g, '&quot;')}); ProfileManager.closeSocialListModal();">
             <div class="isl-avatar" style="background:${u.avatar_color || '#6366F1'};">
@@ -1177,48 +1241,48 @@
           </div>
         </div>
       `;
-    }).join('');
-  }
+          }).join('');
+        }
 
-  // ── Smooth Scroll to Posts Section ──
-  function scrollToPosts() {
-    const tabs = document.querySelector('.insta-tabs-bar');
-    if (tabs) {
-      tabs.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }
+        // ── Smooth Scroll to Posts Section ──
+        function scrollToPosts() {
+          const tabs = document.querySelector('.insta-tabs-bar');
+          if (tabs) {
+            tabs.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }
 
-  // ── Message User directly from Profile ──
-  function messageUser(userId) {
-    closeProfile();
-    if (window.ChatManager && typeof window.ChatManager.selectConversation === 'function') {
-      window.ChatManager.selectConversation(userId);
-    }
-  }
+        // ── Message User directly from Profile ──
+        function messageUser(userId) {
+          closeProfile();
+          if (window.ChatManager && typeof window.ChatManager.selectConversation === 'function') {
+            window.ChatManager.selectConversation(userId);
+          }
+        }
 
-  // ── Share Profile URL ──
-  function shareProfile() {
-    const me = _getCurrentUser();
-    const user = currentViewedUserData || me;
-    const url = `${window.location.origin}/?user=${user.username || user.id}`;
+        // ── Share Profile URL ──
+        function shareProfile() {
+          const me = _getCurrentUser();
+          const user = currentViewedUserData || me;
+          const url = `${window.location.origin}/?user=${user.username || user.id}`;
 
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(() => {
-        if (window.showToast) window.showToast(`📋 Profile link copied: @${user.username}`);
-      });
-    } else {
-      if (window.showToast) window.showToast(`📋 Link: ${url}`);
-    }
-  }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(() => {
+              if (window.showToast) window.showToast(`📋 Profile link copied: @${user.username}`);
+            });
+          } else {
+            if (window.showToast) window.showToast(`📋 Link: ${url}`);
+          }
+        }
 
-  // ── Edit Profile Modal ──
-  function openEditProfile() {
-    const me = _getCurrentUser();
-    const overlay = document.getElementById('insta-edit-profile-overlay');
-    const container = document.getElementById('insta-edit-profile-content');
-    if (!overlay || !container) return;
+        // ── Edit Profile Modal ──
+        function openEditProfile() {
+          const me = _getCurrentUser();
+          const overlay = document.getElementById('insta-edit-profile-overlay');
+          const container = document.getElementById('insta-edit-profile-content');
+          if (!overlay || !container) return;
 
-    container.innerHTML = `
+          container.innerHTML = `
       <div class="iep-head">
         <button type="button" class="iep-btn-cancel" onclick="document.getElementById('insta-edit-profile-overlay').classList.add('hidden')">Cancel</button>
         <div class="iep-title">Edit profile</div>
@@ -1282,104 +1346,104 @@
       </div>
     `;
 
-    overlay.classList.remove('hidden');
-  }
-
-  function handleAvatarUpload(input) {
-    if (!input.files || !input.files[0]) return;
-    const file = input.files[0];
-    const reader = new FileReader();
-    reader.onload = function (e) {
-      const avatarPreview = document.querySelector('.iep-big-avatar');
-      if (avatarPreview) {
-        avatarPreview.innerHTML = `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover; border-radius:50%;" />`;
-      }
-      avatarPreview.dataset.newAvatar = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function saveEditedProfile() {
-    const nameInput = document.getElementById('iep-input-name');
-    const usernameInput = document.getElementById('iep-input-username');
-    const noteInput = document.getElementById('iep-input-note');
-    const bioInput = document.getElementById('iep-input-bio');
-    const websiteInput = document.getElementById('iep-input-website');
-    const privateInput = document.getElementById('iep-input-private');
-    const avatarEl = document.querySelector('.iep-big-avatar');
-
-    const me = _getCurrentUser();
-    me.name = nameInput ? nameInput.value.trim() || me.name : me.name;
-    me.username = usernameInput ? usernameInput.value.trim().toLowerCase().replace(/[^a-z0-9_.]/g, '') || me.username : me.username;
-    me.thought_note = noteInput ? noteInput.value.trim() : me.thought_note;
-    me.bio = bioInput ? bioInput.value.trim() : me.bio;
-    me.website = websiteInput ? websiteInput.value.trim() : me.website;
-    me.is_private = privateInput ? privateInput.checked : me.is_private;
-
-    if (avatarEl && avatarEl.dataset.newAvatar) {
-      me.avatar = avatarEl.dataset.newAvatar;
-    }
-
-    // 1. Update user_profile in localStorage
-    localStorage.setItem('user_profile', JSON.stringify(me));
-
-    // 2. Update buddy-session in localStorage
-    try {
-      const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
-      const updatedSess = { 
-        ...sess, 
-        name: me.name, 
-        username: me.username, 
-        bio: me.bio, 
-        avatar: me.avatar, 
-        is_private: me.is_private, 
-        thought_note: me.thought_note, 
-        website: me.website 
-      };
-      localStorage.setItem('buddy-session', JSON.stringify(updatedSess));
-      if (window.AppState) window.AppState.currentUser = updatedSess;
-      localStorage.setItem('buddy_user_privacy_' + me.id, me.is_private ? 'private' : 'public');
-    } catch (e) {}
-
-    // 3. Sync to server-side user registry
-    try {
-      fetch('/api/users/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: me.id,
-          name: me.name,
-          username: me.username,
-          bio: me.bio,
-          avatar: me.avatar,
-          avatar_color: me.avatar_color,
-          is_verified: me.is_verified,
-          is_private: Boolean(me.is_private),
-          thought_note: me.thought_note,
-          website: me.website
-        })
-      }).then(() => {
-        if (window.RadarManager && typeof window.RadarManager.syncRealBuddies === 'function') {
-          window.RadarManager.syncRealBuddies();
+          overlay.classList.remove('hidden');
         }
-      }).catch(() => {});
-    } catch (e) {}
 
-    document.getElementById('insta-edit-profile-overlay').classList.add('hidden');
-    _renderProfileView(me);
+        function handleAvatarUpload(input) {
+          if (!input.files || !input.files[0]) return;
+          const file = input.files[0];
+          const reader = new FileReader();
+          reader.onload = function (e) {
+            const avatarPreview = document.querySelector('.iep-big-avatar');
+            if (avatarPreview) {
+              avatarPreview.innerHTML = `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover; border-radius:50%;" />`;
+            }
+            avatarPreview.dataset.newAvatar = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        }
 
-    if (window.showToast) {
-      window.showToast(`✨ Profile saved (${me.is_private ? '🔒 Private' : '🌐 Public'})`);
-    }
-  }
+        function saveEditedProfile() {
+          const nameInput = document.getElementById('iep-input-name');
+          const usernameInput = document.getElementById('iep-input-username');
+          const noteInput = document.getElementById('iep-input-note');
+          const bioInput = document.getElementById('iep-input-bio');
+          const websiteInput = document.getElementById('iep-input-website');
+          const privateInput = document.getElementById('iep-input-private');
+          const avatarEl = document.querySelector('.iep-big-avatar');
 
-  // ── Create & Upload New Post (Photos & Videos) ──
-  function openCreatePost() {
-    const overlay = document.getElementById('insta-create-post-overlay');
-    const container = document.getElementById('insta-create-post-content');
-    if (!overlay || !container) return;
+          const me = _getCurrentUser();
+          me.name = nameInput ? nameInput.value.trim() || me.name : me.name;
+          me.username = usernameInput ? usernameInput.value.trim().toLowerCase().replace(/[^a-z0-9_.]/g, '') || me.username : me.username;
+          me.thought_note = noteInput ? noteInput.value.trim() : me.thought_note;
+          me.bio = bioInput ? bioInput.value.trim() : me.bio;
+          me.website = websiteInput ? websiteInput.value.trim() : me.website;
+          me.is_private = privateInput ? privateInput.checked : me.is_private;
 
-    container.innerHTML = `
+          if (avatarEl && avatarEl.dataset.newAvatar) {
+            me.avatar = avatarEl.dataset.newAvatar;
+          }
+
+          // 1. Update user_profile in localStorage
+          localStorage.setItem('user_profile', JSON.stringify(me));
+
+          // 2. Update buddy-session in localStorage
+          try {
+            const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
+            const updatedSess = {
+              ...sess,
+              name: me.name,
+              username: me.username,
+              bio: me.bio,
+              avatar: me.avatar,
+              is_private: me.is_private,
+              thought_note: me.thought_note,
+              website: me.website
+            };
+            localStorage.setItem('buddy-session', JSON.stringify(updatedSess));
+            if (window.AppState) window.AppState.currentUser = updatedSess;
+            localStorage.setItem('buddy_user_privacy_' + me.id, me.is_private ? 'private' : 'public');
+          } catch (e) { }
+
+          // 3. Sync to server-side user registry
+          try {
+            fetch('/api/users/register', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                id: me.id,
+                name: me.name,
+                username: me.username,
+                bio: me.bio,
+                avatar: me.avatar,
+                avatar_color: me.avatar_color,
+                is_verified: me.is_verified,
+                is_private: Boolean(me.is_private),
+                thought_note: me.thought_note,
+                website: me.website
+              })
+            }).then(() => {
+              if (window.RadarManager && typeof window.RadarManager.syncRealBuddies === 'function') {
+                window.RadarManager.syncRealBuddies();
+              }
+            }).catch(() => { });
+          } catch (e) { }
+
+          document.getElementById('insta-edit-profile-overlay').classList.add('hidden');
+          _renderProfileView(me);
+
+          if (window.showToast) {
+            window.showToast(`✨ Profile saved (${me.is_private ? '🔒 Private' : '🌐 Public'})`);
+          }
+        }
+
+        // ── Create & Upload New Post (Photos & Videos) ──
+        function openCreatePost() {
+          const overlay = document.getElementById('insta-create-post-overlay');
+          const container = document.getElementById('insta-create-post-content');
+          if (!overlay || !container) return;
+
+          container.innerHTML = `
       <div class="icp-head">
         <button type="button" class="icp-btn-cancel" onclick="document.getElementById('insta-create-post-overlay').classList.add('hidden')">Cancel</button>
         <div class="icp-title">New Post / Reel 📸</div>
@@ -1403,137 +1467,137 @@
       </div>
     `;
 
-    overlay.classList.remove('hidden');
-  }
-
-  function handlePostMediaUpload(input) {
-    if (!input.files || !input.files[0]) return;
-    const file = input.files[0];
-    const isVideo = file.type.startsWith('video');
-    const reader = new FileReader();
-
-    reader.onload = function (e) {
-      const ph = document.getElementById('icp-placeholder');
-      const prev = document.getElementById('icp-preview-box');
-      if (ph) ph.classList.add('hidden');
-      if (prev) {
-        prev.classList.remove('hidden');
-        if (isVideo) {
-          prev.innerHTML = `<video src="${e.target.result}" autoplay loop muted playsinline style="width:100%; height:100%; object-fit:cover;"></video>`;
-        } else {
-          prev.innerHTML = `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover;" />`;
+          overlay.classList.remove('hidden');
         }
-        prev.dataset.mediaUrl = e.target.result;
-        prev.dataset.mediaType = isVideo ? 'video' : 'image';
-      }
-    };
 
-    reader.readAsDataURL(file);
-  }
+        function handlePostMediaUpload(input) {
+          if (!input.files || !input.files[0]) return;
+          const file = input.files[0];
+          const isVideo = file.type.startsWith('video');
+          const reader = new FileReader();
 
-  async function submitNewPost() {
-    const prev = document.getElementById('icp-preview-box');
-    const captionInput = document.getElementById('icp-input-caption');
-    const mediaUrl = prev ? prev.dataset.mediaUrl : null;
-    const mediaType = prev ? (prev.dataset.mediaType || 'image') : 'image';
-    const caption = captionInput ? captionInput.value.trim() : '';
+          reader.onload = function (e) {
+            const ph = document.getElementById('icp-placeholder');
+            const prev = document.getElementById('icp-preview-box');
+            if (ph) ph.classList.add('hidden');
+            if (prev) {
+              prev.classList.remove('hidden');
+              if (isVideo) {
+                prev.innerHTML = `<video src="${e.target.result}" autoplay loop muted playsinline style="width:100%; height:100%; object-fit:cover;"></video>`;
+              } else {
+                prev.innerHTML = `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover;" />`;
+              }
+              prev.dataset.mediaUrl = e.target.result;
+              prev.dataset.mediaType = isVideo ? 'video' : 'image';
+            }
+          };
 
-    if (!mediaUrl) {
-      if (window.showToast) window.showToast('⚠️ Please choose a photo or video first');
-      else alert('Please choose a photo or video first');
-      return;
-    }
+          reader.readAsDataURL(file);
+        }
 
-    const me = _getCurrentUser();
-    const newPost = {
-      id: 'post_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      user_id: me.id,
-      user_name: me.name,
-      user_username: me.username,
-      user_avatar: me.avatar,
-      user_color: me.avatar_color,
-      media_url: mediaUrl,
-      media_type: mediaType,
-      caption: caption,
-      likes_count: 0,
-      liked_by: [],
-      comments_count: 0,
-      comments: [],
-      created_at: Date.now()
-    };
+        async function submitNewPost() {
+          const prev = document.getElementById('icp-preview-box');
+          const captionInput = document.getElementById('icp-input-caption');
+          const mediaUrl = prev ? prev.dataset.mediaUrl : null;
+          const mediaType = prev ? (prev.dataset.mediaType || 'image') : 'image';
+          const caption = captionInput ? captionInput.value.trim() : '';
 
-    // 1. Save locally
-    try {
-      const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
-      allPosts.unshift(newPost);
-      localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
-    } catch (e) {}
+          if (!mediaUrl) {
+            if (window.showToast) window.showToast('⚠️ Please choose a photo or video first');
+            else alert('Please choose a photo or video first');
+            return;
+          }
 
-    // 2. Push to server
-    try {
-      fetch('/api/posts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newPost)
-      }).catch(() => {});
-      if (window.BuddySentinel && window.BuddySentinel.triggerBackup) {
-        window.BuddySentinel.triggerBackup('post_created');
-      }
-    } catch (e) {}
+          const me = _getCurrentUser();
+          const newPost = {
+            id: 'post_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            user_id: me.id,
+            user_name: me.name,
+            user_username: me.username,
+            user_avatar: me.avatar,
+            user_color: me.avatar_color,
+            media_url: mediaUrl,
+            media_type: mediaType,
+            caption: caption,
+            likes_count: 0,
+            liked_by: [],
+            comments_count: 0,
+            comments: [],
+            created_at: Date.now()
+          };
 
-    document.getElementById('insta-create-post-overlay').classList.add('hidden');
-    _renderProfileView(me);
+          // 1. Save locally
+          try {
+            const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
+            allPosts.unshift(newPost);
+            localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
+          } catch (e) { }
 
-    if (window.showToast) {
-      window.showToast('🎉 Photo/Video published to your profile!');
-    }
-  }
+          // 2. Push to server
+          try {
+            fetch('/api/posts', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(newPost)
+            }).catch(() => { });
+            if (window.BuddySentinel && window.BuddySentinel.triggerBackup) {
+              window.BuddySentinel.triggerBackup('post_created');
+            }
+          } catch (e) { }
 
-  // ── Delete Post ──
-  function deletePost(postId) {
-    if (!confirm('Are you sure you want to delete this post?')) return;
-    const me = _getCurrentUser();
+          document.getElementById('insta-create-post-overlay').classList.add('hidden');
+          _renderProfileView(me);
 
-    try {
-      let allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
-      allPosts = allPosts.filter(p => p.id !== postId);
-      localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
-      fetch('/api/posts?id=' + encodeURIComponent(postId), { method: 'DELETE' }).catch(() => {});
-      if (window.BuddySentinel && window.BuddySentinel.triggerBackup) {
-        window.BuddySentinel.triggerBackup('post_deleted');
-      }
-    } catch (e) {}
+          if (window.showToast) {
+            window.showToast('🎉 Photo/Video published to your profile!');
+          }
+        }
 
-    const detailOverlay = document.getElementById('insta-post-detail-overlay');
-    if (detailOverlay) detailOverlay.classList.add('hidden');
+        // ── Delete Post ──
+        function deletePost(postId) {
+          if (!confirm('Are you sure you want to delete this post?')) return;
+          const me = _getCurrentUser();
 
-    _renderProfileView(me);
-    if (window.showToast) window.showToast('🗑️ Post deleted');
-  }
+          try {
+            let allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
+            allPosts = allPosts.filter(p => p.id !== postId);
+            localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
+            fetch('/api/posts?id=' + encodeURIComponent(postId), { method: 'DELETE' }).catch(() => { });
+            if (window.BuddySentinel && window.BuddySentinel.triggerBackup) {
+              window.BuddySentinel.triggerBackup('post_deleted');
+            }
+          } catch (e) { }
 
-  // ── Open Full Post Detail Modal with Comments & Likes ──
-  function openPostDetail(postId) {
-    const me = _getCurrentUser();
-    const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
-    const post = allPosts.find(p => p.id === postId);
+          const detailOverlay = document.getElementById('insta-post-detail-overlay');
+          if (detailOverlay) detailOverlay.classList.add('hidden');
 
-    if (!post) return;
+          _renderProfileView(me);
+          if (window.showToast) window.showToast('🗑️ Post deleted');
+        }
 
-    const overlay = document.getElementById('insta-post-detail-overlay');
-    const container = document.getElementById('insta-post-detail-content');
-    if (!overlay || !container) return;
+        // ── Open Full Post Detail Modal with Comments & Likes ──
+        function openPostDetail(postId) {
+          const me = _getCurrentUser();
+          const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
+          const post = allPosts.find(p => p.id === postId);
 
-    const isOwnPost = post.user_id === me.id;
-    const authorUser = currentViewedUserData || (isOwnPost ? me : {
-      name: post.user_name || 'User',
-      username: post.user_username || 'user',
-      avatar: post.user_avatar || '',
-      avatar_color: post.user_color || '#f43f5e'
-    });
+          if (!post) return;
 
-    const hasLiked = (post.liked_by || []).includes(me.id);
+          const overlay = document.getElementById('insta-post-detail-overlay');
+          const container = document.getElementById('insta-post-detail-content');
+          if (!overlay || !container) return;
 
-    container.innerHTML = `
+          const isOwnPost = post.user_id === me.id;
+          const authorUser = currentViewedUserData || (isOwnPost ? me : {
+            name: post.user_name || 'User',
+            username: post.user_username || 'user',
+            avatar: post.user_avatar || '',
+            avatar_color: post.user_color || '#f43f5e'
+          });
+
+          const hasLiked = (post.liked_by || []).includes(me.id);
+
+          container.innerHTML = `
       <div class="ipd-header">
         <div class="ipd-author-meta">
           <div class="ipd-avatar" style="background:${authorUser.avatar_color || '#f43f5e'};">
@@ -1602,147 +1666,147 @@
       </div>
     `;
 
-    overlay.classList.remove('hidden');
-  }
+          overlay.classList.remove('hidden');
+        }
 
-  // ── Like Post ──
-  function likePost(postId) {
-    const me = _getCurrentUser();
-    const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
-    const post = allPosts.find(p => p.id === postId);
-    if (!post) return;
+        // ── Like Post ──
+        function likePost(postId) {
+          const me = _getCurrentUser();
+          const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
+          const post = allPosts.find(p => p.id === postId);
+          if (!post) return;
 
-    if (!Array.isArray(post.liked_by)) post.liked_by = [];
-    const idx = post.liked_by.indexOf(me.id);
+          if (!Array.isArray(post.liked_by)) post.liked_by = [];
+          const idx = post.liked_by.indexOf(me.id);
 
-    if (idx >= 0) {
-      post.liked_by.splice(idx, 1);
-      post.likes_count = Math.max(0, (post.likes_count || 1) - 1);
-    } else {
-      post.liked_by.push(me.id);
-      post.likes_count = (post.likes_count || 0) + 1;
-      _triggerHeartBurst(postId);
-    }
+          if (idx >= 0) {
+            post.liked_by.splice(idx, 1);
+            post.likes_count = Math.max(0, (post.likes_count || 1) - 1);
+          } else {
+            post.liked_by.push(me.id);
+            post.likes_count = (post.likes_count || 0) + 1;
+            _triggerHeartBurst(postId);
+          }
 
-    localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
-    openPostDetail(postId);
-  }
+          localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
+          openPostDetail(postId);
+        }
 
-  function _triggerHeartBurst(postId) {
-    const h = document.getElementById('ipd-heart-' + postId);
-    if (h) {
-      h.classList.remove('hidden');
-      setTimeout(() => h.classList.add('hidden'), 700);
-    }
-  }
+        function _triggerHeartBurst(postId) {
+          const h = document.getElementById('ipd-heart-' + postId);
+          if (h) {
+            h.classList.remove('hidden');
+            setTimeout(() => h.classList.add('hidden'), 700);
+          }
+        }
 
-  // ── Submit Comment ──
-  function submitComment(postId) {
-    const input = document.getElementById('ipd-comment-input');
-    if (!input) return;
-    const text = input.value.trim();
-    if (!text) return;
+        // ── Submit Comment ──
+        function submitComment(postId) {
+          const input = document.getElementById('ipd-comment-input');
+          if (!input) return;
+          const text = input.value.trim();
+          if (!text) return;
 
-    const me = _getCurrentUser();
-    const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
-    const post = allPosts.find(p => p.id === postId);
-    if (!post) return;
+          const me = _getCurrentUser();
+          const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
+          const post = allPosts.find(p => p.id === postId);
+          if (!post) return;
 
-    if (!Array.isArray(post.comments)) post.comments = [];
-    post.comments.push({
-      id: 'c_' + Date.now(),
-      user_id: me.id,
-      user_name: me.name,
-      text: text,
-      created_at: Date.now()
-    });
+          if (!Array.isArray(post.comments)) post.comments = [];
+          post.comments.push({
+            id: 'c_' + Date.now(),
+            user_id: me.id,
+            user_name: me.name,
+            text: text,
+            created_at: Date.now()
+          });
 
-    localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
-    input.value = '';
-    openPostDetail(postId);
-  }
+          localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
+          input.value = '';
+          openPostDetail(postId);
+        }
 
-  // ── Instagram Story Highlights System ──
-  function _getUserHighlights(userId) {
-    if (!userId) return [];
-    try {
-      const key = 'buddy_highlights_' + userId;
-      const saved = localStorage.getItem(key);
-      if (saved) return JSON.parse(saved);
-      // Starter highlights for active user if none exist yet
-      const me = _getCurrentUser();
-      if (userId === me.id) {
-        const starters = [
-          { id: 'hl_starters_1', user_id: userId, title: 'Summer 🌴', cover: '🏝️', stories: [] },
-          { id: 'hl_starters_2', user_id: userId, title: 'Vibes ✨', cover: '🏔️', stories: [] },
-          { id: 'hl_starters_3', user_id: userId, title: 'Moments 📸', cover: '🏛️', stories: [] }
-        ];
-        localStorage.setItem(key, JSON.stringify(starters));
-        return starters;
-      }
-      return [];
-    } catch (e) {
-      return [];
-    }
-  }
+        // ── Instagram Story Highlights System ──
+        function _getUserHighlights(userId) {
+          if (!userId) return [];
+          try {
+            const key = 'buddy_highlights_' + userId;
+            const saved = localStorage.getItem(key);
+            if (saved) return JSON.parse(saved);
+            // Starter highlights for active user if none exist yet
+            const me = _getCurrentUser();
+            if (userId === me.id) {
+              const starters = [
+                { id: 'hl_starters_1', user_id: userId, title: 'Summer 🌴', cover: '🏝️', stories: [] },
+                { id: 'hl_starters_2', user_id: userId, title: 'Vibes ✨', cover: '🏔️', stories: [] },
+                { id: 'hl_starters_3', user_id: userId, title: 'Moments 📸', cover: '🏛️', stories: [] }
+              ];
+              localStorage.setItem(key, JSON.stringify(starters));
+              return starters;
+            }
+            return [];
+          } catch (e) {
+            return [];
+          }
+        }
 
-  function _saveUserHighlights(userId, list) {
-    try {
-      localStorage.setItem('buddy_highlights_' + userId, JSON.stringify(list));
-    } catch (e) {}
-  }
+        function _saveUserHighlights(userId, list) {
+          try {
+            localStorage.setItem('buddy_highlights_' + userId, JSON.stringify(list));
+          } catch (e) { }
+        }
 
-  let _selectedStoryIds = new Set();
-  let _highlightCreationStep = 1;
+        let _selectedStoryIds = new Set();
+        let _highlightCreationStep = 1;
 
-  function openCreateHighlightModal() {
-    const me = _getCurrentUser();
-    const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
-      ? window.StoriesManager.getStoryArchive(me.id)
-      : [];
+        function openCreateHighlightModal() {
+          const me = _getCurrentUser();
+          const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+            ? window.StoriesManager.getStoryArchive(me.id)
+            : [];
 
-    // Also include user's posts as candidate slides if archive is sparse
-    const posts = _getPosts(me.id);
-    posts.forEach(p => {
-      if (!archive.some(a => a.media_url === p.media_url)) {
-        archive.push({
-          id: 'post_hl_' + p.id,
-          user_id: me.id,
-          type: p.media_type || 'photo',
-          media_url: p.media_url,
-          caption: p.caption || '',
-          created_at: p.created_at || new Date().toISOString()
-        });
-      }
-    });
+          // Also include user's posts as candidate slides if archive is sparse
+          const posts = _getPosts(me.id);
+          posts.forEach(p => {
+            if (!archive.some(a => a.media_url === p.media_url)) {
+              archive.push({
+                id: 'post_hl_' + p.id,
+                user_id: me.id,
+                type: p.media_type || 'photo',
+                media_url: p.media_url,
+                caption: p.caption || '',
+                created_at: p.created_at || new Date().toISOString()
+              });
+            }
+          });
 
-    _selectedStoryIds = new Set();
-    _highlightCreationStep = 1;
-    _renderCreateHighlightContent(archive);
+          _selectedStoryIds = new Set();
+          _highlightCreationStep = 1;
+          _renderCreateHighlightContent(archive);
 
-    const overlay = document.getElementById('insta-create-highlight-overlay');
-    if (overlay) {
-      overlay.classList.remove('hidden');
-      overlay.style.display = 'flex';
-    }
-  }
+          const overlay = document.getElementById('insta-create-highlight-overlay');
+          if (overlay) {
+            overlay.classList.remove('hidden');
+            overlay.style.display = 'flex';
+          }
+        }
 
-  function closeCreateHighlightModal() {
-    const overlay = document.getElementById('insta-create-highlight-overlay');
-    if (overlay) {
-      overlay.classList.add('hidden');
-      overlay.style.display = 'none';
-    }
-    _selectedStoryIds.clear();
-    _highlightCreationStep = 1;
-  }
+        function closeCreateHighlightModal() {
+          const overlay = document.getElementById('insta-create-highlight-overlay');
+          if (overlay) {
+            overlay.classList.add('hidden');
+            overlay.style.display = 'none';
+          }
+          _selectedStoryIds.clear();
+          _highlightCreationStep = 1;
+        }
 
-  function _renderCreateHighlightContent(archiveList) {
-    const container = document.getElementById('insta-create-hl-modal-content');
-    if (!container) return;
+        function _renderCreateHighlightContent(archiveList) {
+          const container = document.getElementById('insta-create-hl-modal-content');
+          if (!container) return;
 
-    if (_highlightCreationStep === 1) {
-      container.innerHTML = `
+          if (_highlightCreationStep === 1) {
+            container.innerHTML = `
         <div class="ich-header">
           <button type="button" class="ich-action-btn cancel" onclick="ProfileManager.closeCreateHighlightModal()">Cancel</button>
           <span class="ich-title">Stories Archive</span>
@@ -1754,8 +1818,8 @@
               No archived stories yet.<br/>Post a story or photo first to add to Highlights!
             </div>
           ` : archiveList.map(s => {
-            const isSelected = _selectedStoryIds.has(s.id);
-            return `
+              const isSelected = _selectedStoryIds.has(s.id);
+              return `
               <div class="ich-archive-cell ${isSelected ? 'selected' : ''}" onclick="ProfileManager.toggleStorySelectForHighlight('${s.id}')">
                 ${s.type === 'video' ? `
                   <video src="${s.media_url}" preload="metadata" muted playsinline></video>
@@ -1767,28 +1831,28 @@
                 <div class="ich-check-circle">${isSelected ? '✓' : ''}</div>
               </div>
             `;
-          }).join('')}
+            }).join('')}
         </div>
       `;
-    } else {
-      // Step 2: Title and Cover Preview
-      const me = _getCurrentUser();
-      const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
-        ? window.StoriesManager.getStoryArchive(me.id)
-        : [];
-      const posts = _getPosts(me.id);
-      const allCandidates = [...archive];
-      posts.forEach(p => {
-        if (!allCandidates.some(a => a.media_url === p.media_url)) {
-          allCandidates.push({ id: 'post_hl_' + p.id, media_url: p.media_url, type: p.media_type });
-        }
-      });
+          } else {
+            // Step 2: Title and Cover Preview
+            const me = _getCurrentUser();
+            const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+              ? window.StoriesManager.getStoryArchive(me.id)
+              : [];
+            const posts = _getPosts(me.id);
+            const allCandidates = [...archive];
+            posts.forEach(p => {
+              if (!allCandidates.some(a => a.media_url === p.media_url)) {
+                allCandidates.push({ id: 'post_hl_' + p.id, media_url: p.media_url, type: p.media_type });
+              }
+            });
 
-      const selectedItems = allCandidates.filter(s => _selectedStoryIds.has(s.id));
-      const firstSelected = selectedItems[0] || {};
-      const coverUrl = firstSelected.media_url || '';
+            const selectedItems = allCandidates.filter(s => _selectedStoryIds.has(s.id));
+            const firstSelected = selectedItems[0] || {};
+            const coverUrl = firstSelected.media_url || '';
 
-      container.innerHTML = `
+            container.innerHTML = `
         <div class="ich-header">
           <button type="button" class="ich-action-btn cancel" onclick="ProfileManager.stepOneHighlightModal()">Back</button>
           <span class="ich-title">New Highlight</span>
@@ -1802,298 +1866,298 @@
           <input type="text" class="ich-name-input" id="ich-name-input" placeholder="Highlights" maxlength="15" value="Highlight" />
         </div>
       `;
-      setTimeout(() => document.getElementById('ich-name-input')?.select(), 100);
-    }
-  }
+            setTimeout(() => document.getElementById('ich-name-input')?.select(), 100);
+          }
+        }
 
-  function toggleStorySelectForHighlight(storyId) {
-    if (_selectedStoryIds.has(storyId)) {
-      _selectedStoryIds.delete(storyId);
-    } else {
-      _selectedStoryIds.add(storyId);
-    }
-    const me = _getCurrentUser();
-    const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
-      ? window.StoriesManager.getStoryArchive(me.id)
-      : [];
-    const posts = _getPosts(me.id);
-    posts.forEach(p => {
-      if (!archive.some(a => a.media_url === p.media_url)) {
-        archive.push({ id: 'post_hl_' + p.id, media_url: p.media_url, type: p.media_type });
-      }
-    });
-    _renderCreateHighlightContent(archive);
-  }
+        function toggleStorySelectForHighlight(storyId) {
+          if (_selectedStoryIds.has(storyId)) {
+            _selectedStoryIds.delete(storyId);
+          } else {
+            _selectedStoryIds.add(storyId);
+          }
+          const me = _getCurrentUser();
+          const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+            ? window.StoriesManager.getStoryArchive(me.id)
+            : [];
+          const posts = _getPosts(me.id);
+          posts.forEach(p => {
+            if (!archive.some(a => a.media_url === p.media_url)) {
+              archive.push({ id: 'post_hl_' + p.id, media_url: p.media_url, type: p.media_type });
+            }
+          });
+          _renderCreateHighlightContent(archive);
+        }
 
-  function stepTwoHighlightModal() {
-    if (_selectedStoryIds.size === 0) return;
-    _highlightCreationStep = 2;
-    const me = _getCurrentUser();
-    const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
-      ? window.StoriesManager.getStoryArchive(me.id)
-      : [];
-    _renderCreateHighlightContent(archive);
-  }
+        function stepTwoHighlightModal() {
+          if (_selectedStoryIds.size === 0) return;
+          _highlightCreationStep = 2;
+          const me = _getCurrentUser();
+          const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+            ? window.StoriesManager.getStoryArchive(me.id)
+            : [];
+          _renderCreateHighlightContent(archive);
+        }
 
-  function stepOneHighlightModal() {
-    _highlightCreationStep = 1;
-    const me = _getCurrentUser();
-    const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
-      ? window.StoriesManager.getStoryArchive(me.id)
-      : [];
-    _renderCreateHighlightContent(archive);
-  }
+        function stepOneHighlightModal() {
+          _highlightCreationStep = 1;
+          const me = _getCurrentUser();
+          const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+            ? window.StoriesManager.getStoryArchive(me.id)
+            : [];
+          _renderCreateHighlightContent(archive);
+        }
 
-  function submitCreateHighlight() {
-    const input = document.getElementById('ich-name-input');
-    const title = (input && input.value.trim()) || 'Highlight';
+        function submitCreateHighlight() {
+          const input = document.getElementById('ich-name-input');
+          const title = (input && input.value.trim()) || 'Highlight';
 
-    const me = _getCurrentUser();
-    const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
-      ? window.StoriesManager.getStoryArchive(me.id)
-      : [];
-    const posts = _getPosts(me.id);
-    const allCandidates = [...archive];
-    posts.forEach(p => {
-      if (!allCandidates.some(a => a.media_url === p.media_url)) {
-        allCandidates.push({ id: 'post_hl_' + p.id, media_url: p.media_url, type: p.media_type });
-      }
-    });
+          const me = _getCurrentUser();
+          const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+            ? window.StoriesManager.getStoryArchive(me.id)
+            : [];
+          const posts = _getPosts(me.id);
+          const allCandidates = [...archive];
+          posts.forEach(p => {
+            if (!allCandidates.some(a => a.media_url === p.media_url)) {
+              allCandidates.push({ id: 'post_hl_' + p.id, media_url: p.media_url, type: p.media_type });
+            }
+          });
 
-    const chosenStories = allCandidates.filter(s => _selectedStoryIds.has(s.id));
-    const coverUrl = chosenStories.length > 0 ? (chosenStories[0].media_url || '✨') : '✨';
+          const chosenStories = allCandidates.filter(s => _selectedStoryIds.has(s.id));
+          const coverUrl = chosenStories.length > 0 ? (chosenStories[0].media_url || '✨') : '✨';
 
-    const newHl = {
-      id: 'hl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
-      user_id: me.id,
-      user_name: me.name,
-      title: title,
-      cover: coverUrl,
-      stories: chosenStories,
-      created_at: new Date().toISOString()
-    };
+          const newHl = {
+            id: 'hl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+            user_id: me.id,
+            user_name: me.name,
+            title: title,
+            cover: coverUrl,
+            stories: chosenStories,
+            created_at: new Date().toISOString()
+          };
 
-    const highlights = _getUserHighlights(me.id);
-    highlights.push(newHl);
-    _saveUserHighlights(me.id, highlights);
+          const highlights = _getUserHighlights(me.id);
+          highlights.push(newHl);
+          _saveUserHighlights(me.id, highlights);
 
-    closeCreateHighlightModal();
-    _renderHighlights(me, true);
+          closeCreateHighlightModal();
+          _renderHighlights(me, true);
 
-    if (window.showToast) window.showToast(`✨ Highlight "${title}" added to your profile!`);
-  }
+          if (window.showToast) window.showToast(`✨ Highlight "${title}" added to your profile!`);
+        }
 
-  function viewHighlight(hlId) {
-    const user = currentViewedUserData || _getCurrentUser();
-    const highlights = _getUserHighlights(user.id);
-    const hl = highlights.find(h => h.id === hlId);
-    if (!hl) return;
+        function viewHighlight(hlId) {
+          const user = currentViewedUserData || _getCurrentUser();
+          const highlights = _getUserHighlights(user.id);
+          const hl = highlights.find(h => h.id === hlId);
+          if (!hl) return;
 
-    if (window.StoriesManager && typeof window.StoriesManager.openHighlightViewer === 'function') {
-      window.StoriesManager.openHighlightViewer(hl);
-    }
-  }
+          if (window.StoriesManager && typeof window.StoriesManager.openHighlightViewer === 'function') {
+            window.StoriesManager.openHighlightViewer(hl);
+          }
+        }
 
-  function addStoryToHighlight(hlId, story) {
-    const me = _getCurrentUser();
-    const highlights = _getUserHighlights(me.id);
-    const hl = highlights.find(h => h.id === hlId);
-    if (!hl) return;
+        function addStoryToHighlight(hlId, story) {
+          const me = _getCurrentUser();
+          const highlights = _getUserHighlights(me.id);
+          const hl = highlights.find(h => h.id === hlId);
+          if (!hl) return;
 
-    hl.stories = hl.stories || [];
-    if (!hl.stories.some(s => s.id === story.id)) {
-      hl.stories.push(story);
-    }
-    if (!hl.cover || hl.cover === '✨' || hl.cover.length < 5) {
-      hl.cover = story.media_url || '✨';
-    }
-    _saveUserHighlights(me.id, highlights);
-    _renderHighlights(me, true);
-  }
+          hl.stories = hl.stories || [];
+          if (!hl.stories.some(s => s.id === story.id)) {
+            hl.stories.push(story);
+          }
+          if (!hl.cover || hl.cover === '✨' || hl.cover.length < 5) {
+            hl.cover = story.media_url || '✨';
+          }
+          _saveUserHighlights(me.id, highlights);
+          _renderHighlights(me, true);
+        }
 
-  function createHighlightWithStory(title, story) {
-    const me = _getCurrentUser();
-    const newHl = {
-      id: 'hl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
-      user_id: me.id,
-      user_name: me.name,
-      title: title || 'Highlight',
-      cover: story.media_url || (story.type === 'text' ? '✨' : ''),
-      stories: [story],
-      created_at: new Date().toISOString()
-    };
-    const highlights = _getUserHighlights(me.id);
-    highlights.push(newHl);
-    _saveUserHighlights(me.id, highlights);
-    _renderHighlights(me, true);
-  }
+        function createHighlightWithStory(title, story) {
+          const me = _getCurrentUser();
+          const newHl = {
+            id: 'hl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+            user_id: me.id,
+            user_name: me.name,
+            title: title || 'Highlight',
+            cover: story.media_url || (story.type === 'text' ? '✨' : ''),
+            stories: [story],
+            created_at: new Date().toISOString()
+          };
+          const highlights = _getUserHighlights(me.id);
+          highlights.push(newHl);
+          _saveUserHighlights(me.id, highlights);
+          _renderHighlights(me, true);
+        }
 
-  function deleteHighlight(hlId) {
-    const me = _getCurrentUser();
-    let highlights = _getUserHighlights(me.id);
-    highlights = highlights.filter(h => h.id !== hlId);
-    _saveUserHighlights(me.id, highlights);
-    _renderHighlights(me, true);
-  }
+        function deleteHighlight(hlId) {
+          const me = _getCurrentUser();
+          let highlights = _getUserHighlights(me.id);
+          highlights = highlights.filter(h => h.id !== hlId);
+          _saveUserHighlights(me.id, highlights);
+          _renderHighlights(me, true);
+        }
 
-  function removeStoryFromHighlight(hlId, storyId) {
-    const me = _getCurrentUser();
-    const highlights = _getUserHighlights(me.id);
-    const hl = highlights.find(h => h.id === hlId);
-    if (!hl) return;
-    hl.stories = (hl.stories || []).filter(s => s.id !== storyId);
-    if (hl.stories.length === 0) {
-      deleteHighlight(hlId);
-    } else {
-      _saveUserHighlights(me.id, highlights);
-      _renderHighlights(me, true);
-    }
-  }
+        function removeStoryFromHighlight(hlId, storyId) {
+          const me = _getCurrentUser();
+          const highlights = _getUserHighlights(me.id);
+          const hl = highlights.find(h => h.id === hlId);
+          if (!hl) return;
+          hl.stories = (hl.stories || []).filter(s => s.id !== storyId);
+          if (hl.stories.length === 0) {
+            deleteHighlight(hlId);
+          } else {
+            _saveUserHighlights(me.id, highlights);
+            _renderHighlights(me, true);
+          }
+        }
 
-  function getUserHighlights(userId) {
-    return _getUserHighlights(userId);
-  }
+        function getUserHighlights(userId) {
+          return _getUserHighlights(userId);
+        }
 
-  // ── Instagram Private Account Follow Requests System ──
-  const STORAGE_KEY_FOLLOW_REQS = 'buddy_follow_requests_v1';
+        // ── Instagram Private Account Follow Requests System ──
+        const STORAGE_KEY_FOLLOW_REQS = 'buddy_follow_requests_v1';
 
-  function _getFollowRequests() {
-    try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY_FOLLOW_REQS) || '[]');
-    } catch (e) {
-      return [];
-    }
-  }
+        function _getFollowRequests() {
+          try {
+            return JSON.parse(localStorage.getItem(STORAGE_KEY_FOLLOW_REQS) || '[]');
+          } catch (e) {
+            return [];
+          }
+        }
 
-  function _saveFollowRequests(list) {
-    try {
-      localStorage.setItem(STORAGE_KEY_FOLLOW_REQS, JSON.stringify(list));
-    } catch (e) {}
-  }
+        function _saveFollowRequests(list) {
+          try {
+            localStorage.setItem(STORAGE_KEY_FOLLOW_REQS, JSON.stringify(list));
+          } catch (e) { }
+        }
 
-  function _isFollowRequested(senderId, targetId) {
-    if (!senderId || !targetId) return false;
-    const list = _getFollowRequests();
-    return list.some(r => (r.sender_id === senderId || r.sender_username === senderId) && (r.target_id === targetId || r.target_username === targetId) && r.status === 'pending');
-  }
+        function _isFollowRequested(senderId, targetId) {
+          if (!senderId || !targetId) return false;
+          const list = _getFollowRequests();
+          return list.some(r => (r.sender_id === senderId || r.sender_username === senderId) && (r.target_id === targetId || r.target_username === targetId) && r.status === 'pending');
+        }
 
-  function _createFollowRequest(meClean, targetClean) {
-    const list = _getFollowRequests();
-    const existing = list.find(r => r.sender_id === meClean.id && r.target_id === targetClean.id);
-    if (existing) {
-      existing.status = 'pending';
-    } else {
-      list.push({
-        id: 'freq_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
-        sender_id: meClean.id,
-        sender_username: meClean.username,
-        sender_name: meClean.name,
-        sender_avatar: meClean.avatar,
-        sender_color: meClean.avatar_color,
-        target_id: targetClean.id,
-        target_username: targetClean.username,
-        target_name: targetClean.name,
-        status: 'pending',
-        created_at: new Date().toISOString()
-      });
-    }
-    _saveFollowRequests(list);
+        function _createFollowRequest(meClean, targetClean) {
+          const list = _getFollowRequests();
+          const existing = list.find(r => r.sender_id === meClean.id && r.target_id === targetClean.id);
+          if (existing) {
+            existing.status = 'pending';
+          } else {
+            list.push({
+              id: 'freq_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+              sender_id: meClean.id,
+              sender_username: meClean.username,
+              sender_name: meClean.name,
+              sender_avatar: meClean.avatar,
+              sender_color: meClean.avatar_color,
+              target_id: targetClean.id,
+              target_username: targetClean.username,
+              target_name: targetClean.name,
+              status: 'pending',
+              created_at: new Date().toISOString()
+            });
+          }
+          _saveFollowRequests(list);
 
-    // Send Activity Hub notification to target
-    if (window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
-      window.ActivityManager.addActivity({
-        id: 'freq_act_' + Date.now(),
-        type: 'friend_request',
-        sender_id: meClean.id,
-        sender_name: meClean.name,
-        sender_username: meClean.username,
-        sender_color: meClean.avatar_color,
-        sender_avatar: meClean.avatar,
-        sender_verified: meClean.is_verified,
-        text: 'requested to follow you.',
-        status: 'pending',
-        created_at: new Date().toISOString()
-      });
-    }
-  }
+          // Send Activity Hub notification to target
+          if (window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
+            window.ActivityManager.addActivity({
+              id: 'freq_act_' + Date.now(),
+              type: 'friend_request',
+              sender_id: meClean.id,
+              sender_name: meClean.name,
+              sender_username: meClean.username,
+              sender_color: meClean.avatar_color,
+              sender_avatar: meClean.avatar,
+              sender_verified: meClean.is_verified,
+              text: 'requested to follow you.',
+              status: 'pending',
+              created_at: new Date().toISOString()
+            });
+          }
+        }
 
-  function cancelFollowRequest(targetIdentifier) {
-    const me = _getCurrentUser();
-    const targetUser = _resolveTargetUser(targetIdentifier);
-    const targetId = targetUser ? targetUser.id : targetIdentifier;
-    let list = _getFollowRequests();
-    list = list.filter(r => !(r.sender_id === me.id && (r.target_id === targetId || r.target_username === targetIdentifier)));
-    _saveFollowRequests(list);
-    if (window.showToast) window.showToast('Follow request cancelled');
-    _renderProfileView(currentViewedUserData || me);
-  }
+        function cancelFollowRequest(targetIdentifier) {
+          const me = _getCurrentUser();
+          const targetUser = _resolveTargetUser(targetIdentifier);
+          const targetId = targetUser ? targetUser.id : targetIdentifier;
+          let list = _getFollowRequests();
+          list = list.filter(r => !(r.sender_id === me.id && (r.target_id === targetId || r.target_username === targetIdentifier)));
+          _saveFollowRequests(list);
+          if (window.showToast) window.showToast('Follow request cancelled');
+          _renderProfileView(currentViewedUserData || me);
+        }
 
-  function acceptFollowRequest(senderId) {
-    const me = _getCurrentUser();
-    const meKey = _normalizeUserKey(me);
-    const graph = _getSocialGraph();
+        function acceptFollowRequest(senderId) {
+          const me = _getCurrentUser();
+          const meKey = _normalizeUserKey(me);
+          const graph = _getSocialGraph();
 
-    let list = _getFollowRequests();
-    const req = list.find(r => (r.sender_id === senderId || r.sender_username === senderId) && r.target_id === me.id);
-    if (req) {
-      req.status = 'accepted';
-      _saveFollowRequests(list);
-    }
+          let list = _getFollowRequests();
+          const req = list.find(r => (r.sender_id === senderId || r.sender_username === senderId) && r.target_id === me.id);
+          if (req) {
+            req.status = 'accepted';
+            _saveFollowRequests(list);
+          }
 
-    const senderClean = {
-      id: req ? req.sender_id : senderId,
-      name: req ? req.sender_name : senderId,
-      username: req ? req.sender_username : senderId,
-      avatar: req ? req.sender_avatar : '',
-      avatar_color: req ? req.sender_color : '#6366F1',
-      is_verified: false,
-      followed_at: Date.now()
-    };
-    const senderKey = _normalizeUserKey(senderClean);
+          const senderClean = {
+            id: req ? req.sender_id : senderId,
+            name: req ? req.sender_name : senderId,
+            username: req ? req.sender_username : senderId,
+            avatar: req ? req.sender_avatar : '',
+            avatar_color: req ? req.sender_color : '#6366F1',
+            is_verified: false,
+            followed_at: Date.now()
+          };
+          const senderKey = _normalizeUserKey(senderClean);
 
-    graph.followers[meKey] = graph.followers[meKey] || [];
-    if (!graph.followers[meKey].some(u => _normalizeUserKey(u) === senderKey)) {
-      graph.followers[meKey].unshift(senderClean);
-    }
+          graph.followers[meKey] = graph.followers[meKey] || [];
+          if (!graph.followers[meKey].some(u => _normalizeUserKey(u) === senderKey)) {
+            graph.followers[meKey].unshift(senderClean);
+          }
 
-    graph.following[senderKey] = graph.following[senderKey] || [];
-    const meClean = {
-      id: me.id,
-      name: me.name || meKey,
-      username: (me.username || meKey).replace(/^@/, ''),
-      avatar: me.avatar || '',
-      avatar_color: me.avatar_color || '#F43F5E',
-      is_verified: !!me.is_verified,
-      followed_at: Date.now()
-    };
-    if (!graph.following[senderKey].some(u => _normalizeUserKey(u) === meKey)) {
-      graph.following[senderKey].unshift(meClean);
-    }
+          graph.following[senderKey] = graph.following[senderKey] || [];
+          const meClean = {
+            id: me.id,
+            name: me.name || meKey,
+            username: (me.username || meKey).replace(/^@/, ''),
+            avatar: me.avatar || '',
+            avatar_color: me.avatar_color || '#F43F5E',
+            is_verified: !!me.is_verified,
+            followed_at: Date.now()
+          };
+          if (!graph.following[senderKey].some(u => _normalizeUserKey(u) === meKey)) {
+            graph.following[senderKey].unshift(meClean);
+          }
 
-    _saveSocialGraph(graph);
+          _saveSocialGraph(graph);
 
-    fetch('/api/users/follow', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ followerUser: senderClean, targetUser: meClean, action: 'follow' })
-    }).catch(() => {});
+          fetch('/api/users/follow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ followerUser: senderClean, targetUser: meClean, action: 'follow' })
+          }).catch(() => { });
 
-    _renderProfileView(currentViewedUserData || me);
-  }
+          _renderProfileView(currentViewedUserData || me);
+        }
 
-  function rejectFollowRequest(senderId) {
-    const me = _getCurrentUser();
-    let list = _getFollowRequests();
-    const req = list.find(r => (r.sender_id === senderId || r.sender_username === senderId) && r.target_id === me.id);
-    if (req) {
-      req.status = 'rejected';
-      _saveFollowRequests(list);
-    }
-  }
+        function rejectFollowRequest(senderId) {
+          const me = _getCurrentUser();
+          let list = _getFollowRequests();
+          const req = list.find(r => (r.sender_id === senderId || r.sender_username === senderId) && r.target_id === me.id);
+          if (req) {
+            req.status = 'rejected';
+            _saveFollowRequests(list);
+          }
+        }
 
-  function openSettings() {
-    openEditProfile();
-  }
+        function openSettings() {
+          openEditProfile();
+        }
 
   // ── Instagram Profile Avatar & Story Ring Actions ──
   function handleAvatarClick(userId) {
@@ -2408,33 +2472,33 @@
     if (window.showToast) window.showToast('Note deleted');
   }
 
-  // ── Helpers ──
-  function _escapeHtml(str) {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
-  }
+        // ── Helpers ──
+        function _escapeHtml(str) {
+          if (!str) return '';
+          return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+        }
 
-  function _formatCaption(str) {
-    if (!str) return '';
-    const esc = _escapeHtml(str);
-    return esc.replace(/(#\w+)/g, '<span style="color:#0095F6; font-weight:600;">$1</span>');
-  }
+        function _formatCaption(str) {
+          if (!str) return '';
+          const esc = _escapeHtml(str);
+          return esc.replace(/(#\w+)/g, '<span style="color:#0095F6; font-weight:600;">$1</span>');
+        }
 
-  function _formatTimeAgo(ts) {
-    if (!ts) return 'Just now';
-    const diff = Date.now() - new Date(ts).getTime();
-    const mins = Math.floor(diff / 60000);
-    if (mins < 1) return 'Just now';
-    if (mins < 60) return `${mins}m`;
-    const hours = Math.floor(mins / 60);
-    if (hours < 24) return `${hours}h`;
-    return `${Math.floor(hours / 24)}d`;
-  }
+        function _formatTimeAgo(ts) {
+          if (!ts) return 'Just now';
+          const diff = Date.now() - new Date(ts).getTime();
+          const mins = Math.floor(diff / 60000);
+          if (mins < 1) return 'Just now';
+          if (mins < 60) return `${mins}m`;
+          const hours = Math.floor(mins / 60);
+          if (hours < 24) return `${hours}h`;
+          return `${Math.floor(hours / 24)}d`;
+        }
 
   // ── Public API ──
   window.ProfileManager = {
