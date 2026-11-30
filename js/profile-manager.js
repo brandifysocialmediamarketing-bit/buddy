@@ -2915,6 +2915,90 @@
     }
   }
 
+  function toggleSavePost(postId) {
+    if (!postId) return;
+    const me = _getCurrentUser();
+    const key = 'buddy_saved_posts_' + me.id;
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { }
+    const idx = saved.indexOf(postId);
+    if (idx >= 0) {
+      saved.splice(idx, 1);
+      if (window.showToast) window.showToast('Removed from Saved');
+    } else {
+      saved.unshift(postId);
+      if (window.showToast) window.showToast('🔖 Saved to your profile');
+    }
+    try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) { }
+    openPostDetail(postId);
+    if (activeTab === 'saved') _renderProfileView(currentViewedUserData || me);
+  }
+
+  function openArchiveModal() {
+    const me = _getCurrentUser();
+    const storiesArchive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+      ? window.StoriesManager.getStoryArchive()
+      : [];
+    const myPosts = _getPosts(me.id, me.username);
+
+    let overlay = document.getElementById('insta-archive-overlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'insta-archive-overlay';
+      overlay.className = 'modal-overlay';
+      overlay.style.cssText = 'z-index:100080 !important;';
+      overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.add('hidden'); };
+      document.body.appendChild(overlay);
+    }
+
+    overlay.innerHTML = `
+      <div class="insta-social-sheet" style="max-width:540px;">
+        <div class="isl-head">
+          <button type="button" class="insta-nav-btn" onclick="document.getElementById('insta-archive-overlay').classList.add('hidden')">←</button>
+          <span class="isl-head-title">Archive</span>
+          <span style="width:28px;"></span>
+        </div>
+        <div style="padding:14px; overflow-y:auto; max-height:75vh;">
+          <div style="font-size:13px; font-weight:700; color:rgba(255,255,255,0.7); margin-bottom:10px;">
+            Stories Archive (${storiesArchive.length})
+          </div>
+          ${storiesArchive.length > 0 ? `
+            <div class="insta-posts-3col" style="margin-bottom:20px;">
+              ${storiesArchive.map(s => `
+                <div class="insta-grid-cell" style="aspect-ratio:9/16; background:${s.bg_gradient || '#18181b'}; display:flex; align-items:center; justify-content:center; padding:8px; text-align:center; font-size:12px;">
+                  ${s.media_url ? `<img src="${s.media_url}" style="width:100%;height:100%;object-fit:cover;" />` : `<span>${_escapeHtml(s.text_content || 'Story')}</span>`}
+                </div>
+              `).join('')}
+            </div>
+          ` : `
+            <div style="padding:20px; text-align:center; color:rgba(255,255,255,0.5); font-size:13px; margin-bottom:16px; border:1px dashed rgba(255,255,255,0.12); border-radius:12px;">
+              Your past stories will appear here automatically.
+            </div>
+          `}
+          <div style="font-size:13px; font-weight:700; color:rgba(255,255,255,0.7); margin-bottom:10px;">
+            Posts Archive (${myPosts.length})
+          </div>
+          ${myPosts.length > 0 ? `
+            <div class="insta-posts-3col">
+              ${myPosts.map(p => `
+                <div class="insta-grid-cell" onclick="document.getElementById('insta-archive-overlay').classList.add('hidden'); ProfileManager.openPostDetail('${p.id}');">
+                  ${p.media_type === 'video'
+                    ? `<video src="${p.media_url}" preload="metadata" muted playsinline></video>`
+                    : `<img src="${p.media_url}" alt="Archived Post" />`}
+                </div>
+              `).join('')}
+            </div>
+          ` : `
+            <div style="padding:20px; text-align:center; color:rgba(255,255,255,0.5); font-size:13px; border:1px dashed rgba(255,255,255,0.12); border-radius:12px;">
+              No archived posts yet.
+            </div>
+          `}
+        </div>
+      </div>
+    `;
+    overlay.classList.remove('hidden');
+  }
+
   // ── Public API ──
   window.ProfileManager = {
     openMyProfile,
