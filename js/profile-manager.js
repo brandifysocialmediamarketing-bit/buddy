@@ -1856,11 +1856,11 @@
         </div>
       </div>
 
-      <div class="ipd-media-wrap" id="ipd-media-box-${post.id}" ondblclick="ProfileManager.likePost('${post.id}')" style="aspect-ratio: ${post.aspect_ratio || '1 / 1'};">
+      <div class="ipd-media-wrap" id="ipd-media-box-${post.id}" ondblclick="ProfileManager.likePost('${post.id}')" style="aspect-ratio: ${post.aspect_ratio || '1 / 1'}; max-height: 68vh;">
         ${post.media_type === 'video' ? `
-          <video src="${post.media_url}" autoplay loop playsinline controls style="width:100%; height:100%; object-fit:contain; background:#000; filter:${post.filter || 'none'};"></video>
+          <video src="${post.media_url}" autoplay loop playsinline controls style="width:100%; height:100%; object-fit:${post.aspect_ratio === 'auto' ? 'contain' : 'cover'}; background:#000; filter:${post.filter || 'none'};"></video>
         ` : `
-          <img src="${post.media_url}" alt="Post Media" style="width:100%; height:100%; object-fit:contain; background:#000; filter:${post.filter || 'none'};" />
+          <img src="${post.media_url}" alt="Post Media" style="width:100%; height:100%; object-fit:${post.aspect_ratio === 'auto' ? 'contain' : 'cover'}; background:#000; filter:${post.filter || 'none'};" />
         `}
         <div class="ipd-heart-anim hidden" id="ipd-heart-${post.id}">❤️</div>
       </div>
@@ -1870,9 +1870,11 @@
           <button type="button" class="ipd-action-btn" onclick="ProfileManager.likePost('${post.id}')" title="Like">
             ${hasLiked ? '❤️' : '🤍'}
           </button>
-          <button type="button" class="ipd-action-btn" onclick="document.getElementById('ipd-comment-input').focus()" title="Comment">
-            💬
-          </button>
+          ${!post.comments_disabled ? `
+            <button type="button" class="ipd-action-btn" onclick="document.getElementById('ipd-comment-input')?.focus()" title="Comment">
+              💬
+            </button>
+          ` : ''}
           <button type="button" class="ipd-action-btn" onclick="ProfileManager.shareProfile()" title="Share">
             ✈️
           </button>
@@ -1880,7 +1882,7 @@
       </div>
 
       <div class="ipd-likes-count">
-        <b>${post.likes_count || 0} likes</b>
+        <b>${post.hide_likes ? 'Liked by others' : `${post.likes_count || 0} likes`}</b>
       </div>
 
       ${post.caption ? `
@@ -1895,19 +1897,25 @@
         </div>
       ` : ''}
 
-      <div class="ipd-comments-list" id="ipd-comments-box">
-        ${(post.comments || []).map(c => `
-          <div class="ipd-comment-item">
-            <b>${_escapeHtml(c.user_name || 'User')}:</b>
-            <span>${_escapeHtml(c.text)}</span>
-          </div>
-        `).join('')}
-      </div>
+      ${post.comments_disabled ? `
+        <div style="padding:10px 14px; font-size:12.5px; color:rgba(255,255,255,0.5); text-align:center;">
+          Comments are turned off for this post.
+        </div>
+      ` : `
+        <div class="ipd-comments-list" id="ipd-comments-box">
+          ${(post.comments || []).map(c => `
+            <div class="ipd-comment-item">
+              <b>${_escapeHtml(c.user_name || 'User')}:</b>
+              <span>${_escapeHtml(c.text)}</span>
+            </div>
+          `).join('')}
+        </div>
 
-      <div class="ipd-input-bar">
-        <input type="text" id="ipd-comment-input" placeholder="Add a comment..." onkeydown="if(event.key==='Enter')ProfileManager.submitComment('${post.id}')" />
-        <button type="button" class="ipd-btn-post" onclick="ProfileManager.submitComment('${post.id}')">Post</button>
-      </div>
+        <div class="ipd-input-bar">
+          <input type="text" id="ipd-comment-input" placeholder="Add a comment..." onkeydown="if(event.key==='Enter')ProfileManager.submitComment('${post.id}')" />
+          <button type="button" class="ipd-btn-post" onclick="ProfileManager.submitComment('${post.id}')">Post</button>
+        </div>
+      `}
     `;
 
           overlay.classList.remove('hidden');
