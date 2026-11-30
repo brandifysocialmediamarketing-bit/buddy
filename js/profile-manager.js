@@ -617,10 +617,10 @@
           ${posts.map(post => `
             <div class="insta-grid-cell" onclick="ProfileManager.openPostDetail('${post.id}')">
               ${post.media_type === 'video' ? `
-                <video src="${post.media_url}" preload="metadata" muted playsinline></video>
+                <video src="${post.media_url}" preload="metadata" muted playsinline style="filter:${post.filter || 'none'};"></video>
                 <span class="ig-cell-badge">▶</span>
               ` : `
-                <img src="${post.media_url}" alt="Post" loading="lazy" />
+                <img src="${post.media_url}" alt="Post" loading="lazy" style="filter:${post.filter || 'none'};" />
               `}
               <div class="ig-cell-overlay">
                 <span>❤️ ${post.likes_count || 0}</span>
