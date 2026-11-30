@@ -1668,7 +1668,7 @@
           if (dz) {
             dz.style.aspectRatio = ratio;
           }
-          document.querySelectorAll('.icp-ratio-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.icp-ratio-bar .icp-ratio-btn').forEach(b => b.classList.remove('active'));
           if (btnEl) btnEl.classList.add('active');
         }
 
