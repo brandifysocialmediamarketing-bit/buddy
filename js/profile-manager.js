@@ -1230,22 +1230,23 @@
             const initial = (u.name || u.username || 'U').charAt(0).toUpperCase();
 
             let actionBtnHtml = '';
-            const encodedUser = encodeURIComponent(JSON.stringify(u));
+            // Use a safe key (id or username) — _resolveTargetUser can look up the full object
+            const safeKey = _escapeHtml(u.id || u.username || uKey);
             if (isTargetMe) {
               if (currentSocialModalTab === 'followers') {
-                actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-remove" onclick="ProfileManager.openRemoveFollowerSheet(decodeURIComponent('${encodedUser}'))">Remove</button>`;
+                actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-remove" onclick="ProfileManager.openRemoveFollowerSheet('${safeKey}')">Remove</button>`;
               } else {
-                actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.openUnfollowSheet(decodeURIComponent('${encodedUser}'), this)">Following</button>`;
+                actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.openUnfollowSheet('${safeKey}', this)">Following</button>`;
               }
             } else {
               if (isThisUserMe) {
                 actionBtnHtml = `<span style="font-size:12.5px;color:#8E8E93;padding:6px 12px;font-weight:600;">You</span>`;
               } else if (amIFollowingThisUser) {
-                actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.openUnfollowSheet(decodeURIComponent('${encodedUser}'), this)">Following</button>`;
+                actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-following" onclick="ProfileManager.openUnfollowSheet('${safeKey}', this)">Following</button>`;
               } else {
                 const targetFollowsMe = _isFollowing(u, me);
                 const followLabel = targetFollowsMe ? 'Follow Back' : 'Follow';
-                actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-follow" onclick="ProfileManager.toggleFollow(decodeURIComponent('${encodedUser}'), this)">${followLabel}</button>`;
+                actionBtnHtml = `<button type="button" class="isl-btn-action isl-btn-follow" onclick="ProfileManager.toggleFollow('${safeKey}', this)">${followLabel}</button>`;
               }
             }
 
