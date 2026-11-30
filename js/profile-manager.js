@@ -2079,6 +2079,319 @@
     openEditProfile();
   }
 
+  // ── Instagram Profile Avatar & Story Ring Actions ──
+  function handleAvatarClick(userId) {
+    const me = _getCurrentUser();
+    const isMe = (userId === me.id || userId === 'me');
+
+    // Check if user has active stories posted
+    let hasStories = false;
+    try {
+      const rawStories = localStorage.getItem('buddy_stories_store_v1');
+      if (rawStories) {
+        const list = JSON.parse(rawStories);
+        hasStories = list.some(s => s.user_id === userId);
+      }
+    } catch (e) {}
+
+    if (hasStories && window.StoriesManager && typeof window.StoriesManager.openStoryViewer === 'function') {
+      window.StoriesManager.openStoryViewer(userId);
+      return;
+    }
+
+    // If no stories and isMe: open change photo action sheet!
+    if (isMe) {
+      openAvatarActionSheet();
+    } else {
+      if (window.showToast) window.showToast('No active stories right now');
+    }
+  }
+
+  function openAvatarActionSheet() {
+    const me = _getCurrentUser();
+    const overlay = document.getElementById('insta-avatar-action-overlay');
+    const avatarInner = document.getElementById('iaa-avatar-inner');
+    const removeBtn = document.getElementById('iaa-btn-remove-avatar');
+    const removeDivider = document.getElementById('iaa-divider-remove');
+    if (!overlay) return;
+
+    if (avatarInner) {
+      avatarInner.style.backgroundColor = me.avatar_color || '#6366F1';
+      if (me.avatar) {
+        avatarInner.innerHTML = `<img src="${me.avatar}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+      } else {
+        avatarInner.textContent = (me.name || me.username || 'U').charAt(0).toUpperCase();
+      }
+    }
+
+    if (removeBtn && removeDivider) {
+      if (me.avatar) {
+        removeBtn.style.display = 'block';
+        removeDivider.style.display = 'block';
+      } else {
+        removeBtn.style.display = 'none';
+        removeDivider.style.display = 'none';
+      }
+    }
+
+    overlay.classList.remove('hidden');
+  }
+
+  function closeAvatarActionSheet() {
+    const overlay = document.getElementById('insta-avatar-action-overlay');
+    if (overlay) overlay.classList.add('hidden');
+  }
+
+  function triggerAvatarFilePicker() {
+    closeAvatarActionSheet();
+    document.getElementById('insta-direct-avatar-input')?.click();
+  }
+
+  function handleDirectAvatarUpload(input) {
+    if (!input.files || !input.files[0]) return;
+    const file = input.files[0];
+    const reader = new FileReader();
+
+    reader.onload = function (e) {
+      const dataUrl = e.target.result;
+      const me = _getCurrentUser();
+      me.avatar = dataUrl;
+
+      // 1. Update localStorage
+      localStorage.setItem('user_profile', JSON.stringify(me));
+      try {
+        const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
+        sess.avatar = dataUrl;
+        localStorage.setItem('buddy-session', JSON.stringify(sess));
+        if (window.AppState) window.AppState.currentUser = sess;
+      } catch (err) {}
+
+      // 2. Sync to server
+      fetch('/api/users/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: me.id,
+          name: me.name,
+          username: me.username,
+          avatar: dataUrl,
+          avatar_color: me.avatar_color,
+          is_verified: me.is_verified,
+          is_private: Boolean(me.is_private),
+          thought_note: me.thought_note,
+          website: me.website
+        })
+      }).catch(() => {});
+
+      // 3. Update header avatar badge in sidebar if present
+      const sideInitials = document.getElementById('sidebar-user-initials');
+      if (sideInitials) {
+        sideInitials.innerHTML = `<img src="${dataUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+      }
+
+      // 4. Re-render profile view
+      _renderProfileView(me);
+      if (window.showToast) window.showToast('✨ Profile photo updated!');
+    };
+
+    reader.readAsDataURL(file);
+    input.value = '';
+  }
+
+  function triggerAddStoryFromAvatar() {
+    closeAvatarActionSheet();
+    if (window.StoriesManager && typeof window.StoriesManager.openAddStoryModal === 'function') {
+      window.StoriesManager.openAddStoryModal();
+    }
+  }
+
+  function removeProfileAvatar() {
+    closeAvatarActionSheet();
+    const me = _getCurrentUser();
+    me.avatar = '';
+
+    localStorage.setItem('user_profile', JSON.stringify(me));
+    try {
+      const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
+      sess.avatar = '';
+      localStorage.setItem('buddy-session', JSON.stringify(sess));
+      if (window.AppState) window.AppState.currentUser = sess;
+    } catch (e) {}
+
+    fetch('/api/users/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: me.id,
+        name: me.name,
+        username: me.username,
+        avatar: '',
+        avatar_color: me.avatar_color,
+        is_verified: me.is_verified,
+        is_private: Boolean(me.is_private),
+        thought_note: me.thought_note,
+        website: me.website
+      })
+    }).catch(() => {});
+
+    const sideInitials = document.getElementById('sidebar-user-initials');
+    if (sideInitials) {
+      sideInitials.textContent = (me.name || me.username || 'U').charAt(0).toUpperCase();
+    }
+
+    _renderProfileView(me);
+    if (window.showToast) window.showToast('Profile photo removed');
+  }
+
+  // ── Instagram Thought Notes System ──
+  function handleNoteBubbleClick() {
+    const me = _getCurrentUser();
+    if (me.thought_note && me.thought_note.trim().length > 0) {
+      openNoteOptionsSheet();
+    } else {
+      openNoteComposer();
+    }
+  }
+
+  function openNoteComposer() {
+    const me = _getCurrentUser();
+    const overlay = document.getElementById('insta-note-composer-overlay');
+    const avatarEl = document.getElementById('in-avatar-preview');
+    const input = document.getElementById('in-thought-input');
+    const counter = document.getElementById('in-char-count');
+    const shareBtn = document.getElementById('in-btn-share-note');
+    if (!overlay) return;
+
+    if (avatarEl) {
+      avatarEl.style.backgroundColor = me.avatar_color || '#6366F1';
+      if (me.avatar) {
+        avatarEl.innerHTML = `<img src="${me.avatar}" alt="${_escapeHtml(me.name)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+      } else {
+        avatarEl.textContent = (me.name || me.username || 'U').charAt(0).toUpperCase();
+      }
+    }
+
+    const currentNote = me.thought_note || '';
+    if (input) input.value = currentNote;
+    if (counter) counter.textContent = `${currentNote.length}/60`;
+    if (shareBtn) shareBtn.disabled = (currentNote.trim().length === 0);
+
+    overlay.classList.remove('hidden');
+    setTimeout(() => {
+      input?.focus();
+      input?.setSelectionRange(input.value.length, input.value.length);
+    }, 120);
+  }
+
+  function closeNoteComposer() {
+    const overlay = document.getElementById('insta-note-composer-overlay');
+    if (overlay) overlay.classList.add('hidden');
+  }
+
+  function handleNoteInput(textarea) {
+    if (!textarea) return;
+    const len = textarea.value.length;
+    const counter = document.getElementById('in-char-count');
+    const shareBtn = document.getElementById('in-btn-share-note');
+
+    if (counter) counter.textContent = `${len}/60`;
+    if (shareBtn) shareBtn.disabled = (textarea.value.trim().length === 0);
+  }
+
+  function shareThoughtNote() {
+    const input = document.getElementById('in-thought-input');
+    const noteText = input ? input.value.trim() : '';
+    if (!noteText) return;
+
+    const me = _getCurrentUser();
+    me.thought_note = noteText;
+
+    // Save to user_profile and session
+    localStorage.setItem('user_profile', JSON.stringify(me));
+    try {
+      const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
+      sess.thought_note = noteText;
+      localStorage.setItem('buddy-session', JSON.stringify(sess));
+      if (window.AppState) window.AppState.currentUser = sess;
+    } catch (e) {}
+
+    // Sync to server
+    fetch('/api/users/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: me.id,
+        name: me.name,
+        username: me.username,
+        avatar: me.avatar,
+        avatar_color: me.avatar_color,
+        is_verified: me.is_verified,
+        is_private: Boolean(me.is_private),
+        thought_note: me.thought_note,
+        website: me.website
+      })
+    }).catch(() => {});
+
+    closeNoteComposer();
+    _renderProfileView(me);
+    if (window.showToast) window.showToast('✨ Note shared!');
+  }
+
+  function openNoteOptionsSheet() {
+    const me = _getCurrentUser();
+    const overlay = document.getElementById('insta-note-options-overlay');
+    const titleEl = document.getElementById('ino-current-note');
+    if (!overlay) return;
+
+    if (titleEl) {
+      titleEl.textContent = `"${me.thought_note}"`;
+    }
+    overlay.classList.remove('hidden');
+  }
+
+  function closeNoteOptionsSheet() {
+    const overlay = document.getElementById('insta-note-options-overlay');
+    if (overlay) overlay.classList.add('hidden');
+  }
+
+  function openNoteComposerFromOptions() {
+    closeNoteOptionsSheet();
+    openNoteComposer();
+  }
+
+  function deleteThoughtNote() {
+    closeNoteOptionsSheet();
+    const me = _getCurrentUser();
+    me.thought_note = '';
+
+    localStorage.setItem('user_profile', JSON.stringify(me));
+    try {
+      const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
+      sess.thought_note = '';
+      localStorage.setItem('buddy-session', JSON.stringify(sess));
+      if (window.AppState) window.AppState.currentUser = sess;
+    } catch (e) {}
+
+    fetch('/api/users/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: me.id,
+        name: me.name,
+        username: me.username,
+        avatar: me.avatar,
+        avatar_color: me.avatar_color,
+        is_verified: me.is_verified,
+        is_private: Boolean(me.is_private),
+        thought_note: '',
+        website: me.website
+      })
+    }).catch(() => {});
+
+    _renderProfileView(me);
+    if (window.showToast) window.showToast('Note deleted');
+  }
+
   // ── Helpers ──
   function _escapeHtml(str) {
     if (!str) return '';
