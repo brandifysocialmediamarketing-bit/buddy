@@ -757,7 +757,7 @@
     };
 
     // Instagram Private Account: Create follow request instead of immediate follow
-    if (targetUser.is_private && !graph.following[meKey]?.some(u => _normalizeUserKey(u) === targetKey)) {
+    if (targetUser.is_private && !graph.following[meKey]?.some(u => _isUserMatch(u, targetClean))) {
       _createFollowRequest(meClean, targetClean);
       if (window.showToast) window.showToast(`📩 Follow request sent to @${targetClean.username}`);
       if (btnEl) {
@@ -768,20 +768,41 @@
       return;
     }
 
-    if (!graph.following[meKey].some(u => _normalizeUserKey(u) === targetKey)) {
+    if (!graph.following[meKey].some(u => _isUserMatch(u, targetClean))) {
       graph.following[meKey].unshift(targetClean);
     }
-    if (!graph.followers[targetKey].some(u => _normalizeUserKey(u) === meKey)) {
+    if (!graph.followers[targetKey].some(u => _isUserMatch(u, meClean))) {
       graph.followers[targetKey].unshift(meClean);
     }
     _saveSocialGraph(graph);
 
-    // Push to server social API
-    fetch('/api/users/follow', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ followerUser: meClean, targetUser: targetClean, action: 'follow' })
-    }).catch(() => {});
+    // Instantly update UI DOM counters
+    _updateDomSocialStats(meKey);
+    _updateDomSocialStats(targetKey);
+
+    if (btnEl) {
+      btnEl.className = 'isl-btn-action isl-btn-following';
+      btnEl.textContent = 'Following';
+      const encoded = encodeURIComponent(JSON.stringify(targetClean));
+      btnEl.onclick = (e) => {
+        e.stopPropagation();
+        openUnfollowSheet(decodeURIComponent(encoded), btnEl);
+      };
+    }
+
+    if (currentSocialModalUserKey) {
+      _renderSocialListRowsOnly();
+    }
+
+    if (window.showToast) window.showToast(`✅ Following @${targetClean.username}`);
+
+    try {
+      await fetch('/api/users/follow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ followerUser: meClean, targetUser: targetClean, action: 'follow' })
+      });
+    } catch (e) {}
 
     // Notify target in Activity Manager
     if (window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
@@ -796,22 +817,7 @@
       });
     }
 
-    if (window.showToast) window.showToast(`✅ Following @${targetClean.username}`);
-
-    if (btnEl) {
-      btnEl.className = 'isl-btn-action isl-btn-following';
-      btnEl.textContent = 'Following';
-      const encoded = encodeURIComponent(JSON.stringify(targetClean));
-      btnEl.onclick = (e) => {
-        e.stopPropagation();
-        openUnfollowSheet(decodeURIComponent(encoded), btnEl);
-      };
-    }
-
     _renderProfileView(currentViewedUserData || me);
-    if (currentSocialModalUserKey) {
-      _renderSocialListRowsOnly();
-    }
   }
 
   // ── Instagram Unfollow Action Sheet ──
@@ -859,18 +865,15 @@
     const targetKey = _normalizeUserKey(targetUser);
     const uname = (targetUser.username || targetUser.name || targetKey).replace(/^@/, '');
 
+    // 1. Immediately update local social graph
     const graph = _getSocialGraph();
-    graph.following[meKey] = (graph.following[meKey] || []).filter(u => _normalizeUserKey(u) !== targetKey);
-    graph.followers[targetKey] = (graph.followers[targetKey] || []).filter(u => _normalizeUserKey(u) !== meKey);
+    graph.following[meKey] = (graph.following[meKey] || []).filter(u => !_isUserMatch(u, targetUser));
+    graph.followers[targetKey] = (graph.followers[targetKey] || []).filter(u => !_isUserMatch(u, me));
     _saveSocialGraph(graph);
 
-    fetch('/api/users/follow', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ followerUser: me, targetUser: targetUser, action: 'unfollow' })
-    }).catch(() => {});
-
-    if (window.showToast) window.showToast(`Unfollowed @${uname}`);
+    // 2. Instantly update UI DOM counters & rows
+    _updateDomSocialStats(meKey);
+    _updateDomSocialStats(targetKey);
 
     if (btnEl) {
       btnEl.className = 'isl-btn-action isl-btn-follow';
@@ -883,14 +886,26 @@
       };
     }
 
+    if (currentSocialModalUserKey) {
+      _renderSocialListRowsOnly();
+    }
+
+    if (window.showToast) window.showToast(`Unfollowed @${uname}`);
+
+    // 3. Sync with server (awaited so server commits changes)
+    try {
+      await fetch('/api/users/follow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ followerUser: me, targetUser: targetUser, action: 'unfollow' })
+      });
+    } catch (e) {}
+
+    // 4. Update profile view
     if (currentViewedUserData) {
       _renderProfileView(currentViewedUserData);
     } else {
       _renderProfileView(me);
-    }
-
-    if (currentSocialModalUserKey) {
-      _renderSocialListRowsOnly();
     }
   }
 
@@ -944,25 +959,32 @@
     const uname = (targetUser.username || targetUser.name || fKey).replace(/^@/, '');
 
     const graph = _getSocialGraph();
-    graph.followers[meKey] = (graph.followers[meKey] || []).filter(u => _normalizeUserKey(u) !== fKey);
-    graph.following[fKey] = (graph.following[fKey] || []).filter(u => _normalizeUserKey(u) !== meKey);
+    graph.followers[meKey] = (graph.followers[meKey] || []).filter(u => !_isUserMatch(u, targetUser));
+    graph.following[fKey] = (graph.following[fKey] || []).filter(u => !_isUserMatch(u, me));
     _saveSocialGraph(graph);
 
-    fetch('/api/users/follow', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        followerUser: { id: meKey, username: meKey },
-        targetUser: { id: fKey, username: fKey },
-        action: 'remove_follower'
-      })
-    }).catch(() => {});
+    _updateDomSocialStats(meKey);
+    _updateDomSocialStats(fKey);
 
-    if (window.showToast) window.showToast(`Removed @${uname}`);
-    _renderProfileView(me);
     if (currentSocialModalUserKey) {
       _renderSocialListRowsOnly();
     }
+
+    if (window.showToast) window.showToast(`Removed @${uname}`);
+
+    try {
+      await fetch('/api/users/follow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          followerUser: { id: meKey, username: meKey },
+          targetUser: { id: fKey, username: fKey },
+          action: 'remove_follower'
+        })
+      });
+    } catch (e) {}
+
+    _renderProfileView(me);
   }
 
   // Alias for backward-compat
@@ -995,6 +1017,8 @@
     const overlay = document.getElementById('insta-social-list-overlay');
     if (overlay) overlay.classList.add('hidden');
     currentSocialModalUserKey = null;
+    const me = _getCurrentUser();
+    _renderProfileView(currentViewedUserData || me);
   }
 
   function switchSocialTab(tab) {
