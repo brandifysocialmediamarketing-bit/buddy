@@ -3098,6 +3098,7 @@
     openCreatePost,
     handlePostMediaUpload,
     submitNewPost,
+    setPostKind,
     setPostAspectRatio,
     setPostFilter,
     appendCaptionEmoji,
