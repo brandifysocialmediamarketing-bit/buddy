@@ -1312,6 +1312,16 @@ function handleRequest(req, res) {
           graph.following[fKey] = (graph.following[fKey] || []).filter(u => !isUserMatch(u, payload.targetUser) && getCleanUserKey(u) !== tKey);
           // Remove followerUser from target's followers
           graph.followers[tKey] = (graph.followers[tKey] || []).filter(u => !isUserMatch(u, payload.followerUser) && getCleanUserKey(u) !== fKey);
+
+          // Clean UUID aliases if any
+          const fId = payload.followerUser && payload.followerUser.id ? String(payload.followerUser.id).toLowerCase().trim() : '';
+          const tId = payload.targetUser && payload.targetUser.id ? String(payload.targetUser.id).toLowerCase().trim() : '';
+          if (fId && graph.following[fId]) {
+            graph.following[fId] = graph.following[fId].filter(u => !isUserMatch(u, payload.targetUser) && getCleanUserKey(u) !== tKey);
+          }
+          if (tId && graph.followers[tId]) {
+            graph.followers[tId] = graph.followers[tId].filter(u => !isUserMatch(u, payload.followerUser) && getCleanUserKey(u) !== fKey);
+          }
         } else if (action === 'remove_follower') {
           // fKey removes follower tKey from their followers
           graph.followers[fKey] = (graph.followers[fKey] || []).filter(u => !isUserMatch(u, payload.targetUser) && getCleanUserKey(u) !== tKey);
@@ -1342,15 +1352,26 @@ function handleRequest(req, res) {
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
 
-    const target = getCleanUserKey(parsedUrl.searchParams.get('user') || parsedUrl.searchParams.get('userId') || parsedUrl.searchParams.get('username'));
+    const rawParam = (parsedUrl.searchParams.get('user') || parsedUrl.searchParams.get('userId') || parsedUrl.searchParams.get('username') || '').trim();
+    const target = getCleanUserKey(rawParam);
     const graph = loadSocialGraph();
+
+    let followers = graph.followers[target] || [];
+    let following = graph.following[target] || [];
+
+    if (rawParam && rawParam.toLowerCase() !== target) {
+      const altF = graph.followers[rawParam.toLowerCase()] || [];
+      const altG = graph.following[rawParam.toLowerCase()] || [];
+      if (altF.length > followers.length) followers = altF;
+      if (altG.length > following.length) following = altG;
+    }
 
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({
       success: true,
       userKey: target,
-      followers: (graph.followers && graph.followers[target]) ? graph.followers[target] : [],
-      following: (graph.following && graph.following[target]) ? graph.following[target] : []
+      followers: followers,
+      following: following
     }));
   }
 
