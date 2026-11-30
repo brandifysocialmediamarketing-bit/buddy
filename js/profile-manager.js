@@ -2076,7 +2076,20 @@
     messageUser,
     shareProfile,
     openSettings,
-    createNewHighlight,
-    viewHighlight
+    openCreateHighlightModal,
+    closeCreateHighlightModal,
+    toggleStorySelectForHighlight,
+    stepTwoHighlightModal,
+    stepOneHighlightModal,
+    submitCreateHighlight,
+    viewHighlight,
+    addStoryToHighlight,
+    createHighlightWithStory,
+    deleteHighlight,
+    removeStoryFromHighlight,
+    getUserHighlights,
+    cancelFollowRequest,
+    acceptFollowRequest,
+    rejectFollowRequest
   };
 })();
