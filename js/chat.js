@@ -524,16 +524,17 @@ const ChatManager = (() => {
 
               if (!conv.messages.some(existing => existing.id === m.id)) {
                 const parsed = _parseMessageBody(m.body);
+                const isMe = m.sender_id === currentUser.id;
                 conv.messages.push({
                   id: m.id,
-                  from: m.sender_id === currentUser.id ? 'me' : 'them',
+                  from: isMe ? 'me' : 'them',
                   type: m.type || 'text',
                   body: parsed.body,
                   media: m.media_url,
                   duration: m.duration,
                   replyTo: parsed.replyTo || undefined,
                   time: new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                  seen: true,
+                  seen: isMe ? (m.seen === true) : true,
                   reactions: []
                 });
                 hasNew = true;
