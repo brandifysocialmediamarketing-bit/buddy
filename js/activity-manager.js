@@ -332,6 +332,10 @@ const ActivityManager = (() => {
       window.ChatManager.declineRequest(buddyId);
     }
 
+    if (window.ProfileManager && typeof window.ProfileManager.rejectFollowRequest === 'function') {
+      window.ProfileManager.rejectFollowRequest(buddyId);
+    }
+
     const row = document.getElementById(`act-row-${actId}`);
     if (row) {
       row.style.opacity = '0';
