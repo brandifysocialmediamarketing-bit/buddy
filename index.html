@@ -2052,6 +2052,21 @@
     </div>
   </div>
 
+  <!-- INSTAGRAM STORY VIEWERS / SEEN ACTIVITY BOTTOM SHEET -->
+  <div class="modal-overlay hidden" id="insta-story-viewers-overlay" onclick="if(event.target===this)StoriesManager.closeStoryViewersSheet()">
+    <div class="insta-story-viewers-sheet">
+      <div class="isv-handle"></div>
+      <div class="isv-header">
+        <div class="isv-title-row">
+          <span style="font-size:18px;">👁️</span>
+          <h3 class="isv-title">Viewers (<span id="isv-count-num">0</span>)</h3>
+        </div>
+        <button type="button" class="modal-close-btn" onclick="StoriesManager.closeStoryViewersSheet()" aria-label="Close">✕</button>
+      </div>
+      <div class="isv-body" id="isv-viewers-list"></div>
+    </div>
+  </div>
+
   <!-- INSTAGRAM CREATE / EDIT HIGHLIGHT MODAL (from Profile "+ New" or Story Viewer) -->
   <div class="modal-overlay hidden" id="insta-create-highlight-overlay" onclick="if(event.target===this)ProfileManager.closeCreateHighlightModal()">
     <div class="insta-create-hl-modal" id="insta-create-hl-modal-content"></div>
