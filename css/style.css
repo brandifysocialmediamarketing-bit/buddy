@@ -17995,10 +17995,26 @@ body {
     padding: 18px 28px 8px !important;
   }
 
-  .iph-avatar-circle {
+  .iph-avatar-col {
+    flex-shrink: 0 !important;
+    padding-top: 12px !important;
+  }
+
+  .iph-avatar-ring {
     width: 132px !important;
     height: 132px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .iph-avatar-circle {
+    width: 100% !important;
+    height: 100% !important;
     font-size: 46px !important;
+  }
+
+  .iph-avatar-badge-add {
+    bottom: 4px !important;
+    right: 4px !important;
   }
 
   .iph-stats-row {
