@@ -1202,7 +1202,7 @@ const ChatManager = (() => {
         </div>
         ${isLastSent ? `
           <div class="insta-seen-row">
-            ${msg.seen ? '<span class="insta-seen-text">Seen</span>' : '<span class="insta-delivered-text">Delivered</span>'}
+            ${msg.seen ? '<span class="insta-seen-text">Seen</span>' : '<span class="insta-delivered-text">Sent</span>'}
           </div>
         ` : ''}
       `;
