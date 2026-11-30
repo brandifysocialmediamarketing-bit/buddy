@@ -1581,15 +1581,433 @@
     openPostDetail(postId);
   }
 
-  // ── Highlight interactions ──
-  function createNewHighlight() {
-    const title = prompt('Enter Highlight Name (e.g. Trips, Vibes, Goals):');
-    if (!title) return;
-    if (window.showToast) window.showToast(`✨ Highlight "${title}" created!`);
+  // ── Instagram Story Highlights System ──
+  function _getUserHighlights(userId) {
+    if (!userId) return [];
+    try {
+      const key = 'buddy_highlights_' + userId;
+      const saved = localStorage.getItem(key);
+      if (saved) return JSON.parse(saved);
+      // Starter highlights for active user if none exist yet
+      const me = _getCurrentUser();
+      if (userId === me.id) {
+        const starters = [
+          { id: 'hl_starters_1', user_id: userId, title: 'Summer 🌴', cover: '🏝️', stories: [] },
+          { id: 'hl_starters_2', user_id: userId, title: 'Vibes ✨', cover: '🏔️', stories: [] },
+          { id: 'hl_starters_3', user_id: userId, title: 'Moments 📸', cover: '🏛️', stories: [] }
+        ];
+        localStorage.setItem(key, JSON.stringify(starters));
+        return starters;
+      }
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function _saveUserHighlights(userId, list) {
+    try {
+      localStorage.setItem('buddy_highlights_' + userId, JSON.stringify(list));
+    } catch (e) {}
+  }
+
+  let _selectedStoryIds = new Set();
+  let _highlightCreationStep = 1;
+
+  function openCreateHighlightModal() {
+    const me = _getCurrentUser();
+    const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+      ? window.StoriesManager.getStoryArchive(me.id)
+      : [];
+
+    // Also include user's posts as candidate slides if archive is sparse
+    const posts = _getPosts(me.id);
+    posts.forEach(p => {
+      if (!archive.some(a => a.media_url === p.media_url)) {
+        archive.push({
+          id: 'post_hl_' + p.id,
+          user_id: me.id,
+          type: p.media_type || 'photo',
+          media_url: p.media_url,
+          caption: p.caption || '',
+          created_at: p.created_at || new Date().toISOString()
+        });
+      }
+    });
+
+    _selectedStoryIds = new Set();
+    _highlightCreationStep = 1;
+    _renderCreateHighlightContent(archive);
+
+    const overlay = document.getElementById('insta-create-highlight-overlay');
+    if (overlay) {
+      overlay.classList.remove('hidden');
+      overlay.style.display = 'flex';
+    }
+  }
+
+  function closeCreateHighlightModal() {
+    const overlay = document.getElementById('insta-create-highlight-overlay');
+    if (overlay) {
+      overlay.classList.add('hidden');
+      overlay.style.display = 'none';
+    }
+    _selectedStoryIds.clear();
+    _highlightCreationStep = 1;
+  }
+
+  function _renderCreateHighlightContent(archiveList) {
+    const container = document.getElementById('insta-create-hl-modal-content');
+    if (!container) return;
+
+    if (_highlightCreationStep === 1) {
+      container.innerHTML = `
+        <div class="ich-header">
+          <button type="button" class="ich-action-btn cancel" onclick="ProfileManager.closeCreateHighlightModal()">Cancel</button>
+          <span class="ich-title">Stories Archive</span>
+          <button type="button" class="ich-action-btn" id="ich-btn-next" onclick="ProfileManager.stepTwoHighlightModal()" ${_selectedStoryIds.size === 0 ? 'style="opacity:0.4; pointer-events:none;"' : ''}>Next</button>
+        </div>
+        <div class="ich-archive-grid">
+          ${archiveList.length === 0 ? `
+            <div style="grid-column: 1 / -1; padding: 40px 20px; text-align: center; color: rgba(255,255,255,0.6); font-size: 14px;">
+              No archived stories yet.<br/>Post a story or photo first to add to Highlights!
+            </div>
+          ` : archiveList.map(s => {
+            const isSelected = _selectedStoryIds.has(s.id);
+            return `
+              <div class="ich-archive-cell ${isSelected ? 'selected' : ''}" onclick="ProfileManager.toggleStorySelectForHighlight('${s.id}')">
+                ${s.type === 'video' ? `
+                  <video src="${s.media_url}" preload="metadata" muted playsinline></video>
+                ` : (s.media_url ? `
+                  <img src="${s.media_url}" alt="Story" />
+                ` : `
+                  <div class="ich-text-preview" style="background:${s.bg_gradient || '#F43F5E'};">${_escapeHtml(s.text_content || 'Story')}</div>
+                `)}
+                <div class="ich-check-circle">${isSelected ? '✓' : ''}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } else {
+      // Step 2: Title and Cover Preview
+      const me = _getCurrentUser();
+      const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+        ? window.StoriesManager.getStoryArchive(me.id)
+        : [];
+      const posts = _getPosts(me.id);
+      const allCandidates = [...archive];
+      posts.forEach(p => {
+        if (!allCandidates.some(a => a.media_url === p.media_url)) {
+          allCandidates.push({ id: 'post_hl_' + p.id, media_url: p.media_url, type: p.media_type });
+        }
+      });
+
+      const selectedItems = allCandidates.filter(s => _selectedStoryIds.has(s.id));
+      const firstSelected = selectedItems[0] || {};
+      const coverUrl = firstSelected.media_url || '';
+
+      container.innerHTML = `
+        <div class="ich-header">
+          <button type="button" class="ich-action-btn cancel" onclick="ProfileManager.stepOneHighlightModal()">Back</button>
+          <span class="ich-title">New Highlight</span>
+          <button type="button" class="ich-action-btn" onclick="ProfileManager.submitCreateHighlight()">Done</button>
+        </div>
+        <div class="ich-cover-preview-step">
+          <div class="ich-cover-circle" id="ich-cover-preview">
+            ${coverUrl ? `<img src="${coverUrl}" alt="Cover" />` : '<span style="font-size:32px;">✨</span>'}
+          </div>
+          <span style="font-size:13px; color:#0095F6; font-weight:700;">Edit cover</span>
+          <input type="text" class="ich-name-input" id="ich-name-input" placeholder="Highlights" maxlength="15" value="Highlight" />
+        </div>
+      `;
+      setTimeout(() => document.getElementById('ich-name-input')?.select(), 100);
+    }
+  }
+
+  function toggleStorySelectForHighlight(storyId) {
+    if (_selectedStoryIds.has(storyId)) {
+      _selectedStoryIds.delete(storyId);
+    } else {
+      _selectedStoryIds.add(storyId);
+    }
+    const me = _getCurrentUser();
+    const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+      ? window.StoriesManager.getStoryArchive(me.id)
+      : [];
+    const posts = _getPosts(me.id);
+    posts.forEach(p => {
+      if (!archive.some(a => a.media_url === p.media_url)) {
+        archive.push({ id: 'post_hl_' + p.id, media_url: p.media_url, type: p.media_type });
+      }
+    });
+    _renderCreateHighlightContent(archive);
+  }
+
+  function stepTwoHighlightModal() {
+    if (_selectedStoryIds.size === 0) return;
+    _highlightCreationStep = 2;
+    const me = _getCurrentUser();
+    const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+      ? window.StoriesManager.getStoryArchive(me.id)
+      : [];
+    _renderCreateHighlightContent(archive);
+  }
+
+  function stepOneHighlightModal() {
+    _highlightCreationStep = 1;
+    const me = _getCurrentUser();
+    const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+      ? window.StoriesManager.getStoryArchive(me.id)
+      : [];
+    _renderCreateHighlightContent(archive);
+  }
+
+  function submitCreateHighlight() {
+    const input = document.getElementById('ich-name-input');
+    const title = (input && input.value.trim()) || 'Highlight';
+
+    const me = _getCurrentUser();
+    const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+      ? window.StoriesManager.getStoryArchive(me.id)
+      : [];
+    const posts = _getPosts(me.id);
+    const allCandidates = [...archive];
+    posts.forEach(p => {
+      if (!allCandidates.some(a => a.media_url === p.media_url)) {
+        allCandidates.push({ id: 'post_hl_' + p.id, media_url: p.media_url, type: p.media_type });
+      }
+    });
+
+    const chosenStories = allCandidates.filter(s => _selectedStoryIds.has(s.id));
+    const coverUrl = chosenStories.length > 0 ? (chosenStories[0].media_url || '✨') : '✨';
+
+    const newHl = {
+      id: 'hl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+      user_id: me.id,
+      user_name: me.name,
+      title: title,
+      cover: coverUrl,
+      stories: chosenStories,
+      created_at: new Date().toISOString()
+    };
+
+    const highlights = _getUserHighlights(me.id);
+    highlights.push(newHl);
+    _saveUserHighlights(me.id, highlights);
+
+    closeCreateHighlightModal();
+    _renderHighlights(me, true);
+
+    if (window.showToast) window.showToast(`✨ Highlight "${title}" added to your profile!`);
   }
 
   function viewHighlight(hlId) {
-    if (window.showToast) window.showToast('📸 Playing Story Highlight...');
+    const user = currentViewedUserData || _getCurrentUser();
+    const highlights = _getUserHighlights(user.id);
+    const hl = highlights.find(h => h.id === hlId);
+    if (!hl) return;
+
+    if (window.StoriesManager && typeof window.StoriesManager.openHighlightViewer === 'function') {
+      window.StoriesManager.openHighlightViewer(hl);
+    }
+  }
+
+  function addStoryToHighlight(hlId, story) {
+    const me = _getCurrentUser();
+    const highlights = _getUserHighlights(me.id);
+    const hl = highlights.find(h => h.id === hlId);
+    if (!hl) return;
+
+    hl.stories = hl.stories || [];
+    if (!hl.stories.some(s => s.id === story.id)) {
+      hl.stories.push(story);
+    }
+    if (!hl.cover || hl.cover === '✨' || hl.cover.length < 5) {
+      hl.cover = story.media_url || '✨';
+    }
+    _saveUserHighlights(me.id, highlights);
+    _renderHighlights(me, true);
+  }
+
+  function createHighlightWithStory(title, story) {
+    const me = _getCurrentUser();
+    const newHl = {
+      id: 'hl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+      user_id: me.id,
+      user_name: me.name,
+      title: title || 'Highlight',
+      cover: story.media_url || (story.type === 'text' ? '✨' : ''),
+      stories: [story],
+      created_at: new Date().toISOString()
+    };
+    const highlights = _getUserHighlights(me.id);
+    highlights.push(newHl);
+    _saveUserHighlights(me.id, highlights);
+    _renderHighlights(me, true);
+  }
+
+  function deleteHighlight(hlId) {
+    const me = _getCurrentUser();
+    let highlights = _getUserHighlights(me.id);
+    highlights = highlights.filter(h => h.id !== hlId);
+    _saveUserHighlights(me.id, highlights);
+    _renderHighlights(me, true);
+  }
+
+  function removeStoryFromHighlight(hlId, storyId) {
+    const me = _getCurrentUser();
+    const highlights = _getUserHighlights(me.id);
+    const hl = highlights.find(h => h.id === hlId);
+    if (!hl) return;
+    hl.stories = (hl.stories || []).filter(s => s.id !== storyId);
+    if (hl.stories.length === 0) {
+      deleteHighlight(hlId);
+    } else {
+      _saveUserHighlights(me.id, highlights);
+      _renderHighlights(me, true);
+    }
+  }
+
+  function getUserHighlights(userId) {
+    return _getUserHighlights(userId);
+  }
+
+  // ── Instagram Private Account Follow Requests System ──
+  const STORAGE_KEY_FOLLOW_REQS = 'buddy_follow_requests_v1';
+
+  function _getFollowRequests() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY_FOLLOW_REQS) || '[]');
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function _saveFollowRequests(list) {
+    try {
+      localStorage.setItem(STORAGE_KEY_FOLLOW_REQS, JSON.stringify(list));
+    } catch (e) {}
+  }
+
+  function _isFollowRequested(senderId, targetId) {
+    if (!senderId || !targetId) return false;
+    const list = _getFollowRequests();
+    return list.some(r => (r.sender_id === senderId || r.sender_username === senderId) && (r.target_id === targetId || r.target_username === targetId) && r.status === 'pending');
+  }
+
+  function _createFollowRequest(meClean, targetClean) {
+    const list = _getFollowRequests();
+    const existing = list.find(r => r.sender_id === meClean.id && r.target_id === targetClean.id);
+    if (existing) {
+      existing.status = 'pending';
+    } else {
+      list.push({
+        id: 'freq_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+        sender_id: meClean.id,
+        sender_username: meClean.username,
+        sender_name: meClean.name,
+        sender_avatar: meClean.avatar,
+        sender_color: meClean.avatar_color,
+        target_id: targetClean.id,
+        target_username: targetClean.username,
+        target_name: targetClean.name,
+        status: 'pending',
+        created_at: new Date().toISOString()
+      });
+    }
+    _saveFollowRequests(list);
+
+    // Send Activity Hub notification to target
+    if (window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
+      window.ActivityManager.addActivity({
+        id: 'freq_act_' + Date.now(),
+        type: 'friend_request',
+        sender_id: meClean.id,
+        sender_name: meClean.name,
+        sender_username: meClean.username,
+        sender_color: meClean.avatar_color,
+        sender_avatar: meClean.avatar,
+        sender_verified: meClean.is_verified,
+        text: 'requested to follow you.',
+        status: 'pending',
+        created_at: new Date().toISOString()
+      });
+    }
+  }
+
+  function cancelFollowRequest(targetIdentifier) {
+    const me = _getCurrentUser();
+    const targetUser = _resolveTargetUser(targetIdentifier);
+    const targetId = targetUser ? targetUser.id : targetIdentifier;
+    let list = _getFollowRequests();
+    list = list.filter(r => !(r.sender_id === me.id && (r.target_id === targetId || r.target_username === targetIdentifier)));
+    _saveFollowRequests(list);
+    if (window.showToast) window.showToast('Follow request cancelled');
+    _renderProfileView(currentViewedUserData || me);
+  }
+
+  function acceptFollowRequest(senderId) {
+    const me = _getCurrentUser();
+    const meKey = _normalizeUserKey(me);
+    const graph = _getSocialGraph();
+
+    let list = _getFollowRequests();
+    const req = list.find(r => (r.sender_id === senderId || r.sender_username === senderId) && r.target_id === me.id);
+    if (req) {
+      req.status = 'accepted';
+      _saveFollowRequests(list);
+    }
+
+    const senderClean = {
+      id: req ? req.sender_id : senderId,
+      name: req ? req.sender_name : senderId,
+      username: req ? req.sender_username : senderId,
+      avatar: req ? req.sender_avatar : '',
+      avatar_color: req ? req.sender_color : '#6366F1',
+      is_verified: false,
+      followed_at: Date.now()
+    };
+    const senderKey = _normalizeUserKey(senderClean);
+
+    graph.followers[meKey] = graph.followers[meKey] || [];
+    if (!graph.followers[meKey].some(u => _normalizeUserKey(u) === senderKey)) {
+      graph.followers[meKey].unshift(senderClean);
+    }
+
+    graph.following[senderKey] = graph.following[senderKey] || [];
+    const meClean = {
+      id: me.id,
+      name: me.name || meKey,
+      username: (me.username || meKey).replace(/^@/, ''),
+      avatar: me.avatar || '',
+      avatar_color: me.avatar_color || '#F43F5E',
+      is_verified: !!me.is_verified,
+      followed_at: Date.now()
+    };
+    if (!graph.following[senderKey].some(u => _normalizeUserKey(u) === meKey)) {
+      graph.following[senderKey].unshift(meClean);
+    }
+
+    _saveSocialGraph(graph);
+
+    fetch('/api/users/follow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ followerUser: senderClean, targetUser: meClean, action: 'follow' })
+    }).catch(() => {});
+
+    _renderProfileView(currentViewedUserData || me);
+  }
+
+  function rejectFollowRequest(senderId) {
+    const me = _getCurrentUser();
+    let list = _getFollowRequests();
+    const req = list.find(r => (r.sender_id === senderId || r.sender_username === senderId) && r.target_id === me.id);
+    if (req) {
+      req.status = 'rejected';
+      _saveFollowRequests(list);
+    }
   }
 
   function openSettings() {
