@@ -765,13 +765,77 @@
           `).join('')}
         </div>
       `;
-    } else {
-      // Tagged
+    } else if (activeTab === 'saved') {
+      const me = _getCurrentUser();
+      let savedIds = [];
+      try { savedIds = JSON.parse(localStorage.getItem('buddy_saved_posts_' + me.id) || '[]'); } catch (e) { }
+      const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
+      const savedPosts = allPosts.filter(p => p && savedIds.includes(p.id));
+
+      if (savedPosts.length === 0) {
+        grid.innerHTML = `
+          <div class="insta-empty-grid">
+            <span style="font-size:42px;">🔖</span>
+            <div style="font-size:18px; font-weight:800; margin-top:8px;">Save</div>
+            <div style="font-size:13px; color:rgba(255,255,255,0.7); margin-top:4px; max-width:260px;">Save photos and videos that you want to see again. Only you can see what you've saved.</div>
+          </div>
+        `;
+        return;
+      }
+
       grid.innerHTML = `
-        <div class="insta-empty-grid">
-          <span style="font-size:42px;">🏷️</span>
-          <div style="font-size:18px; font-weight:800; margin-top:8px;">Photos & Videos of You</div>
-          <div style="font-size:13px; color:rgba(255,255,255,0.7); margin-top:4px;">When buddies tag you in photos and videos, they'll show up here.</div>
+        <div class="insta-posts-3col">
+          ${savedPosts.map(post => `
+            <div class="insta-grid-cell" onclick="ProfileManager.openPostDetail('${post.id}')">
+              ${post.media_type === 'video' ? `
+                <video src="${post.media_url}" preload="metadata" muted playsinline style="filter:${post.filter || 'none'};"></video>
+                <span class="ig-cell-badge">▶</span>
+              ` : `
+                <img src="${post.media_url}" alt="Saved Post" loading="lazy" style="filter:${post.filter || 'none'};" />
+              `}
+              <div class="ig-cell-overlay">
+                <span>❤️ ${post.likes_count || 0}</span>
+                <span>💬 ${(post.comments || []).length}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } else {
+      // Tagged: find any posts where @username is mentioned in post.tags
+      const cleanUname = (user.username || '').replace(/^@/, '').toLowerCase().trim();
+      const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
+      const taggedPosts = cleanUname
+        ? allPosts.filter(p => p && p.tags && p.tags.toLowerCase().includes(cleanUname))
+        : [];
+
+      if (taggedPosts.length === 0) {
+        grid.innerHTML = `
+          <div class="insta-empty-grid">
+            <span style="font-size:42px;">🏷️</span>
+            <div style="font-size:18px; font-weight:800; margin-top:8px;">Photos & Videos of You</div>
+            <div style="font-size:13px; color:rgba(255,255,255,0.7); margin-top:4px;">When buddies tag you in photos and videos, they'll show up here.</div>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = `
+        <div class="insta-posts-3col">
+          ${taggedPosts.map(post => `
+            <div class="insta-grid-cell" onclick="ProfileManager.openPostDetail('${post.id}')">
+              ${post.media_type === 'video' ? `
+                <video src="${post.media_url}" preload="metadata" muted playsinline style="filter:${post.filter || 'none'};"></video>
+                <span class="ig-cell-badge">▶</span>
+              ` : `
+                <img src="${post.media_url}" alt="Tagged Post" loading="lazy" style="filter:${post.filter || 'none'};" />
+              `}
+              <div class="ig-cell-overlay">
+                <span>❤️ ${post.likes_count || 0}</span>
+                <span>💬 ${(post.comments || []).length}</span>
+              </div>
+            </div>
+          `).join('')}
         </div>
       `;
     }
