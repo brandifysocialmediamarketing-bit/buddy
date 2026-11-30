@@ -469,10 +469,20 @@
       createBtnEl.style.display = isMe ? 'flex' : 'none';
     }
 
-    // 2. Profile Header (Avatar, Thought Note, Stats, Bio, Action Buttons)
+    // Toggle Saved tab visibility (own profile only, like Instagram)
+    const savedTabBtn = document.getElementById('iptab-saved');
+    if (savedTabBtn) {
+      savedTabBtn.style.display = isMe ? 'flex' : 'none';
+      if (!isMe && activeTab === 'saved') activeTab = 'posts';
+    }
+
+    // 2. Profile Header (Authentic Instagram Screenshot Layout: Avatar + Note on left, Username/Stats/Category/Bio on right)
     const headerContainer = document.getElementById('insta-profile-header-container');
     if (headerContainer) {
       const initial = (user.name || user.username || 'U').charAt(0).toUpperCase();
+      const rawBio = (user.bio || '').trim();
+      const bioLines = rawBio.split('\n');
+      const isLongBio = rawBio.length > 110 || bioLines.length > 3;
 
       headerContainer.innerHTML = `
         <div class="iph-top-row">
@@ -484,7 +494,7 @@
               </div>
             ` : (isMe ? `
               <div class="iph-thought-bubble empty" onclick="ProfileManager.handleNoteBubbleClick()" title="Share a thought...">
-                <span>Note... 💭</span>
+                <span>Note...</span>
               </div>
             ` : '')}
             <div class="iph-avatar-ring" onclick="ProfileManager.handleAvatarClick('${user.id}')" style="cursor:pointer;" title="${isMe ? 'Story or profile photo' : 'View story'}">
@@ -495,30 +505,66 @@
             </div>
           </div>
 
-          <!-- Stats Row: Posts | Followers | Following (Instagram Interactive Click) -->
-          <div class="iph-stats-row">
-            <div class="iph-stat-box" onclick="ProfileManager.scrollToPosts()" title="View posts" role="button" tabindex="0">
-              <span class="iph-stat-num">${posts.length}</span>
-              <span class="iph-stat-lbl">posts</span>
+          <!-- Right Info Column (Instagram Desktop/App Profile Info) -->
+          <div class="iph-info-col">
+            <div class="iph-desktop-uname-row">
+              <span class="iph-desktop-uname">${_escapeHtml(user.username || 'user')}</span>
+              ${user.is_verified ? '<span class="verified-badge-pill" style="display:inline-flex;vertical-align:middle;"><svg width="16" height="16" viewBox="0 0 24 24" fill="#0095F6"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg></span>' : ''}
+              ${isMe ? `<button type="button" class="iph-gear-btn" onclick="ProfileManager.openSettings()" title="Options & Settings" aria-label="Settings">⚙️</button>` : ''}
             </div>
-            <div class="iph-stat-box" onclick="ProfileManager.openFollowersModal('${user.username || user.id}')" title="View followers" role="button" tabindex="0">
-              <span class="iph-stat-num">${followers.length}</span>
-              <span class="iph-stat-lbl">followers</span>
+
+            <div class="iph-display-name iph-desktop-name">
+              ${_escapeHtml(user.name || user.username)}
             </div>
-            <div class="iph-stat-box" onclick="ProfileManager.openFollowingModal('${user.username || user.id}')" title="View following" role="button" tabindex="0">
-              <span class="iph-stat-num">${following.length}</span>
-              <span class="iph-stat-lbl">following</span>
+
+            <!-- Stats Row: Posts | Followers | Following -->
+            <div class="iph-stats-row">
+              <div class="iph-stat-box" onclick="ProfileManager.scrollToPosts()" title="View posts" role="button" tabindex="0">
+                <span class="iph-stat-num">${posts.length}</span>
+                <span class="iph-stat-lbl">posts</span>
+              </div>
+              <div class="iph-stat-box" onclick="ProfileManager.openFollowersModal('${_escapeHtml(user.username || user.id)}')" title="View followers" role="button" tabindex="0">
+                <span class="iph-stat-num">${followers.length}</span>
+                <span class="iph-stat-lbl">followers</span>
+              </div>
+              <div class="iph-stat-box" onclick="ProfileManager.openFollowingModal('${_escapeHtml(user.username || user.id)}')" title="View following" role="button" tabindex="0">
+                <span class="iph-stat-num">${following.length}</span>
+                <span class="iph-stat-lbl">following</span>
+              </div>
+            </div>
+
+            <!-- Desktop Bio inside Right Column -->
+            <div class="iph-meta-info iph-meta-desktop">
+              ${user.category ? `<div class="iph-category-lbl">${_escapeHtml(user.category)}</div>` : ''}
+              ${rawBio ? `
+                <div class="iph-bio-text ${isLongBio ? 'clamped' : ''}" id="iph-bio-desktop">
+                  ${_escapeHtml(rawBio).replace(/\n/g, '<br/>')}
+                </div>
+                ${isLongBio ? `<button type="button" class="iph-bio-more-btn" onclick="this.previousElementSibling.classList.remove('clamped'); this.remove();">... more</button>` : ''}
+              ` : ''}
+              ${user.website ? `
+                <div class="iph-link-row">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                  <a href="https://${user.website.replace(/^https?:\/\//, '')}" target="_blank" rel="noopener">${_escapeHtml(user.website)}</a>
+                </div>
+              ` : ''}
             </div>
           </div>
         </div>
 
-        <!-- Name & Bio Section -->
-        <div class="iph-meta-info">
+        <!-- Mobile Name & Bio Section (shown on <= 640px) -->
+        <div class="iph-meta-info iph-meta-mobile">
           <div class="iph-display-name">
             ${_escapeHtml(user.name || user.username)}
             ${user.is_verified ? '<span class="verified-badge-pill" style="display:inline-flex;margin-left:4px;vertical-align:middle;"><svg width="14" height="14" viewBox="0 0 24 24" fill="#0095F6"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg></span>' : ''}
           </div>
-          ${user.bio ? `<div class="iph-bio-text">${_escapeHtml(user.bio)}</div>` : ''}
+          ${user.category ? `<div class="iph-category-lbl">${_escapeHtml(user.category)}</div>` : ''}
+          ${rawBio ? `
+            <div class="iph-bio-text ${isLongBio ? 'clamped' : ''}" id="iph-bio-mobile">
+              ${_escapeHtml(rawBio).replace(/\n/g, '<br/>')}
+            </div>
+            ${isLongBio ? `<button type="button" class="iph-bio-more-btn" onclick="this.previousElementSibling.classList.remove('clamped'); this.remove();">... more</button>` : ''}
+          ` : ''}
           ${user.website ? `
             <div class="iph-link-row">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
@@ -527,14 +573,11 @@
           ` : ''}
         </div>
 
-        <!-- Action Buttons Row -->
+        <!-- Action Buttons Row (Edit profile | View archive like Instagram) -->
         <div class="iph-action-buttons">
           ${isMe ? `
             <button type="button" class="iph-btn-secondary" onclick="ProfileManager.openEditProfile()">Edit profile</button>
-            <button type="button" class="iph-btn-secondary" onclick="ProfileManager.shareProfile()">Share profile</button>
-            <button type="button" class="iph-btn-icon" onclick="ProfileManager.openCreatePost()" title="New Post / Reel">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            </button>
+            <button type="button" class="iph-btn-secondary" onclick="ProfileManager.openArchiveModal()">View archive</button>
           ` : `
             ${isFollowingTarget ? `
               <button type="button" class="iph-btn-primary following" id="iph-btn-follow" onclick="ProfileManager.openUnfollowSheet('${_escapeHtml(user.id || user.username)}')">
@@ -549,8 +592,8 @@
                 ${_isFollowing(user, me) ? 'Follow Back' : 'Follow'}
               </button>
             `)}
-            <button type="button" class="iph-btn-secondary" onclick="ProfileManager.messageUser('${user.id}')">Message 💌</button>
-            <button type="button" class="iph-btn-icon" onclick="ProfileManager.shareProfile()">
+            <button type="button" class="iph-btn-secondary" onclick="ProfileManager.messageUser('${user.id}')">Message</button>
+            <button type="button" class="iph-btn-icon" onclick="ProfileManager.shareProfile()" title="Share profile">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
             </button>
           `}
