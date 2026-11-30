@@ -847,6 +847,7 @@ const StoriesManager = (() => {
     state.stories = _loadLocalStories();
     state.stories.push(storyObj);
     _saveLocalStories(state.stories);
+    _archiveStory(storyObj);
     renderRail();
     return storyObj;
   }
