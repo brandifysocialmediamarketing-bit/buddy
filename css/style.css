@@ -17472,3 +17472,174 @@ body.keyboard-visible .composer {
   pointer-events: none !important;
   z-index: -9999 !important;
 }
+
+/* Instagram Story Modals - ALWAYS ON TOP OF STORY VIEWER (Story Viewer is 100070) */
+#insta-add-highlight-overlay,
+#insta-highlight-options-overlay,
+#insta-create-highlight-overlay,
+#insta-story-viewers-overlay {
+  z-index: 100099 !important;
+  position: fixed !important;
+  inset: 0 !important;
+  background: rgba(0, 0, 0, 0.65) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+}
+
+#insta-add-highlight-overlay.hidden,
+#insta-highlight-options-overlay.hidden,
+#insta-create-highlight-overlay.hidden,
+#insta-story-viewers-overlay.hidden {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Instagram Story Viewers Bottom Sheet */
+.insta-story-viewers-sheet {
+  width: 100% !important;
+  max-width: 440px !important;
+  max-height: 75vh !important;
+  background: #18181b !important;
+  border-radius: 24px 24px 0 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 -12px 48px rgba(0, 0, 0, 0.85) !important;
+  padding: 12px 18px calc(24px + env(safe-area-inset-bottom)) !important;
+  animation: popInSheet 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  overflow: hidden !important;
+}
+
+[data-theme="light"] .insta-story-viewers-sheet {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+  box-shadow: 0 -12px 48px rgba(0, 0, 0, 0.2) !important;
+}
+
+.isv-handle {
+  width: 40px !important;
+  height: 4px !important;
+  background: rgba(255, 255, 255, 0.25) !important;
+  border-radius: 4px !important;
+  margin: 0 auto 4px auto !important;
+}
+
+[data-theme="light"] .isv-handle {
+  background: rgba(0, 0, 0, 0.2) !important;
+}
+
+.isv-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding-bottom: 8px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.isv-title-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.isv-title {
+  font-size: 15.5px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  margin: 0 !important;
+}
+
+[data-theme="light"] .isv-title {
+  color: #000000 !important;
+}
+
+.isv-body {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  overflow-y: auto !important;
+  max-height: 55vh !important;
+  padding-right: 4px !important;
+}
+
+.isv-item {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 8px 10px !important;
+  border-radius: 12px !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease !important;
+}
+
+.isv-item:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+[data-theme="light"] .isv-item:hover {
+  background: rgba(0, 0, 0, 0.04) !important;
+}
+
+.isv-user-meta {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.isv-avatar {
+  width: 42px !important;
+  height: 42px !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-weight: 800 !important;
+  font-size: 16px !important;
+  color: #ffffff !important;
+}
+
+.isv-names {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+
+.isv-name {
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .isv-name {
+  color: #000000 !important;
+}
+
+.isv-sub {
+  font-size: 12px !important;
+  color: rgba(255, 255, 255, 0.6) !important;
+}
+
+[data-theme="light"] .isv-sub {
+  color: rgba(0, 0, 0, 0.55) !important;
+}
+
+.isv-liked-badge {
+  font-size: 16px !important;
+  color: #f43f5e !important;
+}
+
+.sv-own-views {
+  cursor: pointer !important;
+  transition: transform 0.15s ease, background 0.15s ease !important;
+}
+
+.sv-own-views:hover {
+  background: rgba(255, 255, 255, 0.15) !important;
+  transform: scale(1.05) !important;
+}
