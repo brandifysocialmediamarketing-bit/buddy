@@ -783,7 +783,6 @@ const StoriesManager = (() => {
     }
 
     // Hold to Pause (Touch & Mouse)
-    const slideBox = document.getElementById('sv-slide-box');
     if (slideBox) {
       const onHoldStart = (e) => {
         if (e.target.closest('.sv-bottom-reply-bar') || e.target.closest('.sv-top-header')) return;
