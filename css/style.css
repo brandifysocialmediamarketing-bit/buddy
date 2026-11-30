@@ -14379,6 +14379,14 @@ body.is-app-owner .radar-test-req-btn {
   display: inline-flex !important;
 }
 
+#sentinel-owner-btn {
+  display: none !important;
+}
+
+body.is-app-owner #sentinel-owner-btn {
+  display: inline-flex !important;
+}
+
 .radar-test-req-btn:hover {
   background: rgba(236, 72, 153, 0.28);
   transform: translateY(-1px);
