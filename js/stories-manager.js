@@ -483,10 +483,11 @@ const StoriesManager = (() => {
           };
         }
 
-        // Save locally
+        // Save locally & archive for Highlights
         const currentList = _loadLocalStories();
         currentList.push(storyObj);
         _saveLocalStories(currentList);
+        _archiveStory(storyObj);
 
         // Upload to Supabase if authenticated
         if (window.BuddySupabase && currentUser.id !== 'guest') {
