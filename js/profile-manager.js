@@ -3017,6 +3017,8 @@
     deletePost,
     openPostDetail,
     likePost,
+    toggleSavePost,
+    openArchiveModal,
     submitComment,
     switchTab,
     toggleFollow,
