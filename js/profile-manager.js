@@ -1726,13 +1726,19 @@
           <div class="icp-author-name">@${_escapeHtml(me.username || me.name)}</div>
         </div>
 
+        <!-- Post vs Reel Switcher -->
+        <div class="icp-kind-bar" style="display:flex; gap:8px; margin-bottom:10px;">
+          <button type="button" class="icp-ratio-btn icp-kind-btn active" style="flex:1;" onclick="ProfileManager.setPostKind('post', this)">📸 Post (Posts Tab)</button>
+          <button type="button" class="icp-ratio-btn icp-kind-btn" style="flex:1;" onclick="ProfileManager.setPostKind('reel', this)">🎬 Reel (Reels Tab)</button>
+        </div>
+
         <!-- Aspect Ratio / Fraction Selector (Instagram Post & Reel Sizes) -->
         <div class="icp-ratio-bar">
-          <button type="button" class="icp-ratio-btn active" onclick="ProfileManager.setPostAspectRatio('1 / 1', this)" title="1080 × 1080 px">1:1 Square</button>
-          <button type="button" class="icp-ratio-btn" onclick="ProfileManager.setPostAspectRatio('4 / 5', this)" title="1080 × 1350 px">4:5 Portrait</button>
-          <button type="button" class="icp-ratio-btn" onclick="ProfileManager.setPostAspectRatio('16 / 9', this)" title="1080 × 608 px">16:9 Landscape</button>
-          <button type="button" class="icp-ratio-btn" onclick="ProfileManager.setPostAspectRatio('9 / 16', this)" title="1080 × 1920 px Reel">9:16 Reel</button>
-          <button type="button" class="icp-ratio-btn" onclick="ProfileManager.setPostAspectRatio('auto', this)">Original</button>
+          <button type="button" class="icp-ratio-btn active" data-ratio="1 / 1" onclick="ProfileManager.setPostAspectRatio('1 / 1', this)" title="1080 × 1080 px">1:1 Square</button>
+          <button type="button" class="icp-ratio-btn" data-ratio="4 / 5" onclick="ProfileManager.setPostAspectRatio('4 / 5', this)" title="1080 × 1350 px">4:5 Portrait</button>
+          <button type="button" class="icp-ratio-btn" data-ratio="16 / 9" onclick="ProfileManager.setPostAspectRatio('16 / 9', this)" title="1080 × 608 px">16:9 Landscape</button>
+          <button type="button" class="icp-ratio-btn" data-ratio="9 / 16" onclick="ProfileManager.setPostAspectRatio('9 / 16', this)" title="1080 × 1920 px Reel">9:16 Reel</button>
+          <button type="button" class="icp-ratio-btn" data-ratio="auto" onclick="ProfileManager.setPostAspectRatio('auto', this)">Original</button>
         </div>
 
         <!-- Media Dropzone -->
