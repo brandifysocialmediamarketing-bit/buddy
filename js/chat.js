@@ -964,7 +964,7 @@ const ChatManager = (() => {
       currentRealtimeSub = BuddySupabase.subscribeToMessages(conv.id, (newMsg) => {
         if (newMsg && newMsg.conversation_id === conv.id) {
           // If from current user, reconcile with pending local message
-          if (newMsg.sender_id === currentUser.id) {
+          if (_isSenderMe(newMsg.sender_id)) {
             const pending = conv.messages.find(m => m.from === 'me' && m.id.startsWith('m_') && m.body === (newMsg.body || '') && m.type === (newMsg.type || 'text'));
             if (pending) {
               pending.id = newMsg.id;
@@ -975,7 +975,7 @@ const ChatManager = (() => {
           }
 
           if (!conv.messages.some(m => m.id === newMsg.id)) {
-            const isMe = newMsg.sender_id === currentUser.id;
+            const isMe = _isSenderMe(newMsg.sender_id);
             const incoming = {
               id: newMsg.id,
               from: isMe ? 'me' : 'them',
@@ -992,11 +992,11 @@ const ChatManager = (() => {
             _saveCachedConversations();
             _renderChatList();
 
-            // If recipient is currently inside this active chat AND tab is visible, mark as seen in DB with natural delay
+            // If recipient is currently inside this active chat AND tab is visible & focused, mark as seen in DB with natural delay
             if (activeConvId === conv.id && !isMe && !isPendingReq && window.BuddySupabase && currentUser && currentUser.id && typeof document !== 'undefined' && document.visibilityState === 'visible') {
               setTimeout(() => {
                 if (activeConvId === conv.id && document.visibilityState === 'visible') {
-                  BuddySupabase.markConversationMessagesAsSeen(conv.id, currentUser.id);
+                  BuddySupabase.markConversationMessagesAsSeen(conv.id, currentUser);
                 }
               }, 1500);
             }
@@ -1005,8 +1005,8 @@ const ChatManager = (() => {
       }, (updatedMsg) => {
         if (updatedMsg && updatedMsg.conversation_id === conv.id) {
           const target = conv.messages.find(m => m.id === updatedMsg.id);
-          if (target && target.seen !== updatedMsg.seen) {
-            target.seen = updatedMsg.seen;
+          if (target && target.seen !== (updatedMsg.seen === true)) {
+            target.seen = (updatedMsg.seen === true);
             _renderMessages(conv);
           }
         }
