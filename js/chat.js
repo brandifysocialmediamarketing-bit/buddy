@@ -2405,10 +2405,16 @@ const ChatManager = (() => {
 
     if (openBtn) {
       openBtn.addEventListener('click', () => {
-        if (window.ProfileManager) {
+        if (window.ProfileManager && typeof window.ProfileManager.openMyProfile === 'function') {
           window.ProfileManager.openMyProfile();
         } else {
-          overlay.classList.remove('hidden');
+          setTimeout(() => {
+            if (window.ProfileManager && typeof window.ProfileManager.openMyProfile === 'function') {
+              window.ProfileManager.openMyProfile();
+            } else {
+              document.getElementById('insta-profile-overlay')?.classList.remove('hidden');
+            }
+          }, 50);
         }
       });
     }
