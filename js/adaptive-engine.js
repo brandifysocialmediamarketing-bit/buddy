@@ -25,6 +25,7 @@
       const offsetTop = vv ? vv.offsetTop : 0;
       const bottomInset = Math.max(0, innerH - (offsetTop + vh));
 
+      const msgInp = document.getElementById('message-input');
       const activeEl = document.activeElement;
       const nonTextTypes = new Set(['checkbox', 'radio', 'file', 'range', 'color', 'button', 'submit', 'reset', 'hidden']);
       const isTextInputFocused = Boolean(activeEl && (
