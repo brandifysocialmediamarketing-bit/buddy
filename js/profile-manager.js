@@ -1743,7 +1743,7 @@
         </div>
       </div>
 
-      <div class="ipd-media-wrap" id="ipd-media-box-${post.id}" ondblclick="ProfileManager.likePost('${post.id}')">
+      <div class="ipd-media-wrap" id="ipd-media-box-${post.id}" ondblclick="ProfileManager.likePost('${post.id}')" style="aspect-ratio: ${post.aspect_ratio || '1 / 1'};">
         ${post.media_type === 'video' ? `
           <video src="${post.media_url}" autoplay loop playsinline controls style="width:100%; height:100%; object-fit:contain; background:#000; filter:${post.filter || 'none'};"></video>
         ` : `
