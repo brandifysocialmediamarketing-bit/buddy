@@ -835,6 +835,9 @@ const StoriesManager = (() => {
         rx.onclick = () => {
           const emoji = rx.dataset.rx;
           handleSendReply(`Reacted ${emoji} to your story`);
+          if (emoji === '❤️') {
+            _recordStoryLike(story);
+          }
           if (navigator.vibrate) navigator.vibrate(20);
         };
       });
