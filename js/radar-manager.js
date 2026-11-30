@@ -13,6 +13,11 @@
 
 const RadarManager = (() => {
   const WAVED_KEY = 'buddy_radar_waved_v1';
+  const FAKE_BUDDY_IDS = new Set([
+    'usr_kevaldesai', 'usr_keyur', 'usr_brandify',
+    'buddy_ananya', 'buddy_rohan', 'buddy_dev', 'buddy_simran',
+    'dev-kapoor', 'ananya-sharma', 'rohan-meera', 'aarav-patel'
+  ]);
 
   let state = {
     buddies: [],
