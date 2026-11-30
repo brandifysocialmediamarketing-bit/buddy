@@ -1164,7 +1164,6 @@
           const isTargetMe = targetKey === meKey;
 
           const graph = _getSocialGraph();
-          const rawList = currentSocialModalTab === 'followers' ? (graph.followers[targetKey] || []) : (graph.following[targetKey] || []);
           const followers = graph.followers[targetKey] || [];
           const following = graph.following[targetKey] || [];
           const rawList = currentSocialModalTab === 'followers' ? followers : following;
