@@ -1465,6 +1465,11 @@
         </div>
 
         <div class="iep-field-group">
+          <label>Category (Optional, e.g. Digital creator)</label>
+          <input type="text" id="iep-input-category" value="${_escapeHtml(me.category || '')}" placeholder="e.g. Digital creator, Artist, Photographer" maxlength="40" />
+        </div>
+
+        <div class="iep-field-group">
           <label>Thought Note / Mood (Bubbled over Avatar)</label>
           <input type="text" id="iep-input-note" value="${_escapeHtml(me.thought_note || '')}" placeholder="Share what's on your mind... 💭" maxlength="30" />
         </div>
