@@ -1,21 +1,18 @@
 /**
- * BUDDY - radar-manager.js (v210)
+ * BUDDY - radar-manager.js (v211)
  * Feature 4 (Inspired by WAF): Community Radar 🌐 (World As Family Discover)
  * 
- * Capabilities:
- * - Privacy-First Community Radar to find buddies nearby & globally
- * - Rotating radar scanning dish with glowing interactive buddy blips
- * - Vibe & distance filtering (Nearby, Couples, Late Night, Gaming, Music)
- * - Quick "Wave 👋" action with floating hand animation & instant ice-breaker chat creation
- * - "Broadcast My Vibe 📡" to let others find you on the radar
- * - 100% Free (₹0 cost) without paid Google Maps or location APIs
+ * Strict User Requirements:
+ * 1. ONLY users who are currently ONLINE are displayed on the Radar.
+ * 2. Any user with a PRIVATE account (is_private === true) is EXCLUDED.
+ * 3. Only users with PUBLIC accounts AND currently ONLINE appear on the Radar.
+ * 4. Current logged-in user is never shown on their own radar.
+ * 5. Clean vibe & bio without duplicated text.
+ * 6. Live periodic sync (every 7 seconds) while radar is visible.
  */
 
 const RadarManager = (() => {
-  const STORAGE_KEY = 'buddy_radar_store_v1';
   const WAVED_KEY = 'buddy_radar_waved_v1';
-
-  const SAMPLE_BUDDIES = [];
 
   let state = {
     buddies: [],
@@ -24,6 +21,34 @@ const RadarManager = (() => {
     isBroadcasting: true,
     myVibe: '☕ Chilling & Open for Chat'
   };
+
+  let radarScanInterval = null;
+
+  function _escapeHtml(text) {
+    if (!text) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function _getCurrentUser() {
+    if (window.ChatManager && typeof window.ChatManager.getCurrentUser === 'function') {
+      const u = window.ChatManager.getCurrentUser();
+      if (u) return u;
+    }
+    try {
+      const sess = localStorage.getItem('buddy-session');
+      if (sess) return JSON.parse(sess);
+    } catch (e) {}
+    try {
+      const usr = localStorage.getItem('buddy_user');
+      if (usr) return JSON.parse(usr);
+    } catch (e) {}
+    return { id: 'guest', name: 'Guest', username: 'guest' };
+  }
 
   function _loadWavedMap() {
     try {
@@ -38,6 +63,46 @@ const RadarManager = (() => {
     try {
       localStorage.setItem(WAVED_KEY, JSON.stringify(m));
     } catch (e) {}
+  }
+
+  function _isSameUser(userA, userB) {
+    if (!userA || !userB) return false;
+    const idA = String(userA.id || userA.userId || '').toLowerCase().trim();
+    const idB = String(userB.id || userB.userId || '').toLowerCase().trim();
+    if (idA && idB && (idA === idB || idA.replace(/^usr_/, '') === idB.replace(/^usr_/, ''))) return true;
+
+    const unA = String(userA.username || '').replace(/^@/, '').toLowerCase().trim();
+    const unB = String(userB.username || '').replace(/^@/, '').toLowerCase().trim();
+    if (unA && unB && unA === unB) return true;
+
+    return false;
+  }
+
+  function _isUserPrivate(user) {
+    if (!user) return false;
+    if (user.is_private === true || user.is_private === 'true') return true;
+    const uid = user.id || user.userId;
+    if (uid && localStorage.getItem('buddy_user_privacy_' + uid) === 'private') return true;
+    return false;
+  }
+
+  function _isBuddyOnline(user, onlineKeys) {
+    if (!user) return false;
+    const uid = String(user.id || user.userId || '').toLowerCase().trim();
+    const cleanUname = String(user.username || user.name || '').replace(/^@/, '').toLowerCase().trim();
+
+    // 1. Check live presence keys set from server
+    if (onlineKeys && onlineKeys.size > 0) {
+      if (uid && (onlineKeys.has(uid) || onlineKeys.has(uid.replace(/^usr_/, '')))) return true;
+      if (cleanUname && (onlineKeys.has(cleanUname) || onlineKeys.has('@' + cleanUname))) return true;
+    }
+
+    // 2. Check BuddySupabase realtime presence helper
+    if (window.BuddySupabase && typeof window.BuddySupabase.isUserOnline === 'function') {
+      if (window.BuddySupabase.isUserOnline(uid, cleanUname)) return true;
+    }
+
+    return false;
   }
 
   function renderRadar() {
@@ -61,10 +126,18 @@ const RadarManager = (() => {
     if (!filtered || filtered.length === 0) {
       if (blipsContainer) blipsContainer.innerHTML = '';
       listContainer.innerHTML = `
-        <div style="padding:48px 20px; text-align:center; color:var(--text-3); font-size:13px; line-height:1.6;">
-          <div style="font-size:36px; margin-bottom:10px;">🌐</div>
-          <strong style="color:var(--text); font-size:15px;">Discovering Buddies Nearby</strong><br/>
-          <span style="font-size:12px; opacity:0.85;">No other registered users found nearby right now.<br/>Type a friend's @username in Chats or invite them to BUDDY to chat privately!</span>
+        <div style="padding:44px 20px; text-align:center; color:var(--text-3); font-size:13px; line-height:1.6;">
+          <div style="font-size:40px; margin-bottom:12px; filter: drop-shadow(0 2px 8px rgba(56,189,248,0.4));">🌐</div>
+          <strong style="color:var(--text); font-size:16px;">Scanning for Online Public Buddies</strong><br/>
+          <span style="font-size:12.5px; opacity:0.85; display:inline-block; max-width:340px; margin-top:6px;">
+            Radar strictly displays <strong>Online</strong> buddies with <strong>Public accounts</strong>.<br/>
+            Currently no other public buddies are online nearby.
+          </span>
+          <div style="margin-top:16px; display:flex; justify-content:center; gap:10px;">
+            <button type="button" class="btn-primary" onclick="RadarManager.syncRealBuddies()" style="padding:7px 18px; font-size:12.5px; border-radius:20px;">
+              🔄 Scan Again
+            </button>
+          </div>
         </div>
       `;
       return;
@@ -73,16 +146,15 @@ const RadarManager = (() => {
     // Render Blips on the Radar Dish
     if (blipsContainer) {
       blipsContainer.innerHTML = filtered.map((b, idx) => {
-        // Distribute radially around dish
-        const angles = [35, 120, 210, 310];
-        const dists = [35, 55, 70, 85];
+        const angles = [35, 120, 210, 310, 75, 165, 255];
+        const dists = [35, 55, 70, 85, 45, 65, 80];
         const angle = angles[idx % angles.length] * (Math.PI / 180);
         const dist = dists[idx % dists.length];
         const left = 50 + dist * 0.45 * Math.cos(angle);
         const top = 50 + dist * 0.45 * Math.sin(angle);
 
         return `
-          <div class="radar-blip" style="left:${left}%; top:${top}%;" onclick="RadarManager.focusBuddy('${b.id}')" title="${b.name}">
+          <div class="radar-blip" style="left:${left}%; top:${top}%;" onclick="RadarManager.focusBuddy('${b.id}')" title="${_escapeHtml(b.name)} (Online)">
             <div class="blip-pulse"></div>
             <div class="blip-dot" style="background:${b.color || '#38bdf8'};"></div>
           </div>
@@ -99,32 +171,34 @@ const RadarManager = (() => {
            </span>`
         : '';
 
+      const initial = (b.name || b.username || 'U').charAt(0).toUpperCase();
+
       return `
         <div class="radar-buddy-card" id="radar-card-${b.id}">
           <div class="rbc-avatar-wrap">
             <div class="rbc-avatar" style="background:${b.color || '#6366f1'};">
-              ${(b.name || 'U').charAt(0).toUpperCase()}
+              ${b.avatar && !b.avatar.includes('avatar-default.svg') ? `<img src="${b.avatar}" alt="${_escapeHtml(b.name)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />` : initial}
             </div>
-            ${b.is_online ? '<span class="rbc-online-dot" title="Online now"></span>' : ''}
+            <span class="rbc-online-dot" title="Online now"></span>
           </div>
 
           <div class="rbc-body">
             <div class="rbc-header-row">
               <div class="rbc-name-wrap">
-                <span class="rbc-name">${b.name}</span>
+                <span class="rbc-name">${_escapeHtml(b.name)}</span>
                 ${verifiedBadge}
               </div>
               <span class="rbc-dist-tag">📍 ${b.distance}</span>
             </div>
 
-            <div class="rbc-vibe-tag">${b.vibe}</div>
-            <div class="rbc-bio">${b.bio}</div>
+            <div class="rbc-vibe-tag">${_escapeHtml(b.vibe)}</div>
+            ${b.bio ? `<div class="rbc-bio">${_escapeHtml(b.bio)}</div>` : ''}
 
             <div class="rbc-actions-row">
-              <button type="button" class="rbc-btn-wave ${isWaved ? 'waved' : ''}" id="btn-wave-${b.id}" onclick="RadarManager.sendWave('${b.id}', '${b.name}')">
+              <button type="button" class="rbc-btn-wave ${isWaved ? 'waved' : ''}" id="btn-wave-${b.id}" onclick="RadarManager.sendWave('${b.id}', '${_escapeHtml(b.name)}')">
                 <span>${isWaved ? 'Waved! 🌟' : 'Wave 👋'}</span>
               </button>
-              <button type="button" class="btn-primary rbc-btn-chat" onclick="RadarManager.startChatWithBuddy('${b.id}', '${b.name}')">
+              <button type="button" class="btn-primary rbc-btn-chat" onclick="RadarManager.startChatWithBuddy('${b.id}', '${_escapeHtml(b.name)}')">
                 <span>Message 💌</span>
               </button>
             </div>
@@ -188,72 +262,165 @@ const RadarManager = (() => {
   }
 
   async function syncRealBuddies() {
-    let myId = 'guest';
+    const me = _getCurrentUser();
+    const myId = String(me.id || 'guest').toLowerCase().trim();
+    const myUname = String(me.username || '').replace(/^@/, '').toLowerCase().trim();
+
+    // 1. Fetch live online keys from server presence API
+    const onlineKeys = new Set();
     try {
-      const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
-      if (sess && sess.id) myId = sess.id;
-    } catch(e) {}
+      const pRes = await fetch('/api/presence');
+      const pData = await pRes.json();
+      if (pData && pData.success && Array.isArray(pData.online)) {
+        pData.online.forEach(k => {
+          if (k) {
+            const s = String(k).toLowerCase().trim();
+            onlineKeys.add(s);
+            onlineKeys.add(s.replace(/^@/, ''));
+          }
+        });
+      }
+    } catch (e) {}
 
-    let realBuddies = [];
+    // Add Supabase presence keys if available
+    if (window.BuddySupabase && typeof window.BuddySupabase.getOnlineUserIds === 'function') {
+      try {
+        const sbKeys = window.BuddySupabase.getOnlineUserIds();
+        if (Array.isArray(sbKeys)) {
+          sbKeys.forEach(k => {
+            if (k) {
+              const s = String(k).toLowerCase().trim();
+              onlineKeys.add(s);
+              onlineKeys.add(s.replace(/^@/, ''));
+            }
+          });
+        }
+      } catch (e) {}
+    }
 
+    const candidateMap = new Map();
+
+    // 2. Query /api/radar/buddies from server (already pre-filtered for online and public)
+    try {
+      const rRes = await fetch(`/api/radar/buddies?userId=${encodeURIComponent(myId)}&username=${encodeURIComponent(myUname)}`);
+      const rData = await rRes.json();
+      if (rData && rData.success && Array.isArray(rData.buddies)) {
+        rData.buddies.forEach(b => {
+          const key = (b.id || b.username || '').toLowerCase();
+          if (key) candidateMap.set(key, b);
+        });
+      }
+    } catch (e) {}
+
+    // 3. Query Supabase profiles table
     if (window.BuddySupabase) {
       try {
-        const client = window.BuddySupabase.getClient();
+        const client = (typeof window.BuddySupabase.from === 'function')
+          ? window.BuddySupabase
+          : (typeof window.BuddySupabase.getClient === 'function' ? window.BuddySupabase.getClient() : null);
+
         if (client) {
-          const { data: profiles } = await client.from('profiles').select('*').neq('id', myId).limit(15);
-          if (Array.isArray(profiles) && profiles.length > 0) {
-            profiles.forEach((p, i) => {
-              realBuddies.push({
-                id: p.id,
-                userId: p.id,
-                name: p.full_name || p.username,
-                username: p.username ? (p.username.startsWith('@') ? p.username : '@' + p.username) : '@buddy',
-                avatar: p.avatar_url || 'assets/avatar-default.svg',
-                color: p.avatar_color || '#6366f1',
-                is_verified: !!p.is_verified || (window.VerifiedBadgeManager && typeof window.VerifiedBadgeManager.isVerifiedUser === 'function' && window.VerifiedBadgeManager.isVerifiedUser(p.id)),
-                distance: `${(1.2 + (i * 0.8)).toFixed(1)} km away`,
-                vibe: p.bio || '☕ Open for Good Conversations',
-                category: (i % 2 === 0) ? 'chill' : 'couples',
-                bio: p.bio || 'BUDDY Community Member. Let\'s chat and share positive vibes!',
-                is_online: true
-              });
+          const { data: profiles } = await client
+            .from('profiles')
+            .select('*')
+            .neq('id', myId)
+            .limit(30);
+
+          if (Array.isArray(profiles)) {
+            profiles.forEach(p => {
+              const key = (p.id || p.username || '').toLowerCase();
+              if (key && !candidateMap.has(key)) {
+                candidateMap.set(key, {
+                  id: p.id,
+                  userId: p.id,
+                  name: p.full_name || p.username,
+                  username: p.username ? (p.username.startsWith('@') ? p.username : '@' + p.username) : '@buddy',
+                  avatar: p.avatar_url || '',
+                  color: p.avatar_color || '#6366f1',
+                  bio: p.bio || '',
+                  thought_note: p.thought_note || '',
+                  is_private: p.is_private === true || p.is_private === 'true',
+                  is_verified: !!p.is_verified,
+                  category: 'chill'
+                });
+              }
             });
           }
         }
-      } catch(err) {
-        console.warn('Sync real buddies remote error:', err);
+      } catch (err) {
+        console.warn('Sync radar Supabase error:', err);
       }
     }
 
-    // Merge locally registered users
+    // 4. Query registered users from localStorage
     try {
       const raw = localStorage.getItem('buddy_registered_users_v1');
       if (raw) {
         const localList = JSON.parse(raw);
         if (Array.isArray(localList)) {
-          localList.forEach((u, i) => {
-            if (u.id !== myId && !realBuddies.some(r => r.id === u.id)) {
-              realBuddies.push({
+          localList.forEach(u => {
+            const key = (u.id || u.username || '').toLowerCase();
+            if (key && !candidateMap.has(key)) {
+              candidateMap.set(key, {
                 id: u.id,
                 userId: u.id,
-                name: u.name,
+                name: u.name || u.username,
                 username: u.username,
-                avatar: 'assets/avatar-default.svg',
-                color: u.color || '#6366f1',
-                is_verified: false,
-                distance: `${(0.8 + (i * 0.6)).toFixed(1)} km away`,
-                vibe: u.bio || '☕ Open for Chat',
-                category: 'chill',
-                bio: u.bio || 'BUDDY Member',
-                is_online: true
+                avatar: u.avatar || '',
+                color: u.color || u.avatar_color || '#6366f1',
+                bio: u.bio || '',
+                thought_note: u.thought_note || '',
+                is_private: u.is_private === true || u.is_private === 'true',
+                is_verified: !!u.is_verified,
+                category: 'chill'
               });
             }
           });
         }
       }
-    } catch(e) {}
+    } catch (e) {}
 
-    state.buddies = realBuddies;
+    // 5. STRICT FILTERING (Only PUBLIC accounts and only ONLINE users):
+    const validBuddies = [];
+    let idx = 0;
+
+    for (const buddy of candidateMap.values()) {
+      // 1. Skip yourself
+      if (_isSameUser(buddy, me)) continue;
+
+      // 2. STRICT PRIVACY FILTER: User must NOT be private! (Must be PUBLIC)
+      if (_isUserPrivate(buddy)) continue;
+
+      // 3. STRICT ONLINE FILTER: User must be currently ONLINE!
+      const isOnline = _isBuddyOnline(buddy, onlineKeys);
+      if (!isOnline) continue;
+
+      // Clean vibe and bio so there's no duplicate repeating text
+      let vibeText = buddy.vibe || buddy.thought_note || '☕ Open for Chat';
+      let bioText = buddy.bio || '';
+      if (bioText === 'In my own private space ✨' || bioText === vibeText) {
+        bioText = '';
+      }
+
+      validBuddies.push({
+        id: buddy.id,
+        userId: buddy.userId || buddy.id,
+        name: buddy.name || buddy.username || 'Buddy',
+        username: buddy.username ? (buddy.username.startsWith('@') ? buddy.username : '@' + buddy.username) : '@buddy',
+        avatar: buddy.avatar || '',
+        color: buddy.color || buddy.avatar_color || '#6366f1',
+        is_verified: !!buddy.is_verified,
+        distance: `${(1.1 + ((idx * 0.7) % 3.4)).toFixed(1)} km away`,
+        vibe: vibeText,
+        bio: bioText,
+        category: (idx % 2 === 0) ? 'chill' : 'couples',
+        is_online: true,
+        is_private: false
+      });
+      idx++;
+    }
+
+    state.buddies = validBuddies;
     renderRadar();
   }
 
@@ -295,7 +462,7 @@ const RadarManager = (() => {
 
           <div class="rbs-field">
             <label>Your Current Vibe</label>
-            <input type="text" id="rbs-vibe-input" value="${state.myVibe}" placeholder="e.g. Chilling with music 🎧" maxlength="60" />
+            <input type="text" id="rbs-vibe-input" value="${_escapeHtml(state.myVibe)}" placeholder="e.g. Chilling with music 🎧" maxlength="60" />
           </div>
 
           <div class="rbs-presets">
@@ -334,7 +501,11 @@ const RadarManager = (() => {
   }
 
   function simulateIncomingRequest() {
-    const list = (state.buddies && state.buddies.length > 0) ? state.buddies : SAMPLE_BUDDIES;
+    const list = (state.buddies && state.buddies.length > 0) ? state.buddies : [];
+    if (list.length === 0) {
+      if (window.showToast) window.showToast('⚠️ No other online public buddies available to simulate request.');
+      return;
+    }
     const randomBuddy = list[Math.floor(Math.random() * list.length)];
     const messages = [
       `Hey! 👋 Saw your profile on BUDDY Radar! Let's connect & share travel/music stories! ✨`,
@@ -353,14 +524,24 @@ const RadarManager = (() => {
   }
 
   function init() {
-    console.log('🌐 [BUDDY Radar] Initializing Community Discover Engine...');
+    console.log('🌐 [BUDDY Radar] Initializing Live Community Discover Engine...');
     renderRadar();
     syncRealBuddies();
+
+    if (radarScanInterval) clearInterval(radarScanInterval);
+    // Auto-refresh radar every 7 seconds when Radar view is visible
+    radarScanInterval = setInterval(() => {
+      const radarHub = document.getElementById('radar-hub-view');
+      if (radarHub && !radarHub.classList.contains('hidden')) {
+        syncRealBuddies();
+      }
+    }, 7000);
   }
 
   return {
     init,
     renderRadar,
+    syncRealBuddies,
     setFilter,
     sendWave,
     startChatWithBuddy,
