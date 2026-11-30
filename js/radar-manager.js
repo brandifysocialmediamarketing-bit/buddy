@@ -175,7 +175,7 @@ const RadarManager = (() => {
 
       return `
         <div class="radar-buddy-card" id="radar-card-${b.id}">
-          <div class="rbc-avatar-wrap">
+          <div class="rbc-avatar-wrap" style="cursor:pointer;" onclick="if(window.ProfileManager)ProfileManager.openUserProfile('${b.id}', { name: '${_escapeHtml(b.name)}', avatar: '${b.avatar||''}', color: '${b.color||''}' });">
             <div class="rbc-avatar" style="background:${b.color || '#6366f1'};">
               ${b.avatar && !b.avatar.includes('avatar-default.svg') ? `<img src="${b.avatar}" alt="${_escapeHtml(b.name)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />` : initial}
             </div>
@@ -184,7 +184,7 @@ const RadarManager = (() => {
 
           <div class="rbc-body">
             <div class="rbc-header-row">
-              <div class="rbc-name-wrap">
+              <div class="rbc-name-wrap" style="cursor:pointer;" onclick="if(window.ProfileManager)ProfileManager.openUserProfile('${b.id}', { name: '${_escapeHtml(b.name)}', avatar: '${b.avatar||''}', color: '${b.color||''}' });">
                 <span class="rbc-name">${_escapeHtml(b.name)}</span>
                 ${verifiedBadge}
               </div>
