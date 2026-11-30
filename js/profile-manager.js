@@ -467,16 +467,22 @@
     const rail = document.getElementById('insta-highlights-rail');
     if (!rail) return;
 
-    const highlights = [
-      { id: 'hl_1', title: 'Summer 🌴', icon: '🏝️' },
-      { id: 'hl_2', title: 'Vibes ✨', icon: '🏔️' },
-      { id: 'hl_3', title: 'Moments 📸', icon: '🏛️' },
-      { id: 'hl_4', title: 'Coffee ☕', icon: '☕' }
-    ];
+    const me = _getCurrentUser();
+    const isFollowingTarget = _isFollowing(me, user);
+    const isAcceptedFollower = isFollowingTarget || isMe;
+    const isLockedPrivate = Boolean(user.is_private && !isAcceptedFollower);
+
+    if (isLockedPrivate) {
+      rail.style.display = 'none';
+      return;
+    }
+
+    rail.style.display = 'flex';
+    const highlights = _getUserHighlights(user.id);
 
     rail.innerHTML = `
       ${isMe ? `
-        <div class="iph-highlight-item" onclick="ProfileManager.createNewHighlight()">
+        <div class="iph-highlight-item" onclick="ProfileManager.openCreateHighlightModal()" title="New Highlight">
           <div class="iph-highlight-circle new">
             <span>+</span>
           </div>
@@ -484,11 +490,11 @@
         </div>
       ` : ''}
       ${highlights.map(h => `
-        <div class="iph-highlight-item" onclick="ProfileManager.viewHighlight('${h.id}')">
+        <div class="iph-highlight-item" onclick="ProfileManager.viewHighlight('${h.id}')" title="${_escapeHtml(h.title)}">
           <div class="iph-highlight-circle">
-            <span style="font-size:20px;">${h.icon}</span>
+            ${h.cover ? (h.cover.startsWith('http') || h.cover.startsWith('data:') ? `<img src="${h.cover}" alt="${_escapeHtml(h.title)}" />` : `<span style="font-size:22px;">${h.cover}</span>`) : '✨'}
           </div>
-          <span class="iph-highlight-title">${h.title}</span>
+          <span class="iph-highlight-title">${_escapeHtml(h.title)}</span>
         </div>
       `).join('')}
     `;
