@@ -3385,7 +3385,7 @@ const ChatManager = (() => {
 
         // Mark as seen in database
         if (window.BuddySupabase && currentUser && currentUser.id) {
-          BuddySupabase.markConversationMessagesAsSeen(conv.id, currentUser.id);
+          BuddySupabase.markConversationMessagesAsSeen(conv.id, currentUser);
         }
       }
 
