@@ -18059,3 +18059,44 @@ body {
   outline: none !important;
   box-shadow: none !important;
 }
+
+/* Sidebar Header Containment - Never Overflows into Chat Area */
+.sidebar {
+  overflow-x: hidden !important;
+}
+
+.sidebar-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.sidebar-header .app-logo {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+
+.sidebar-brand-logo {
+  max-width: 112px !important;
+  height: auto !important;
+  object-fit: contain !important;
+}
+
+.sidebar-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+}
+
+.sidebar-actions .icon-btn,
+.sidebar-actions .user-avatar-btn {
+  width: 34px !important;
+  height: 34px !important;
+  flex-shrink: 0 !important;
+}
