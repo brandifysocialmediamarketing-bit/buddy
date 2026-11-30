@@ -16523,3 +16523,434 @@ body.keyboard-visible .composer {
   color: #ED4956 !important;
   font-weight: 800 !important;
 }
+
+/* ═════════════════════════════════════════════════════════════════
+   INSTAGRAM STORY HIGHLIGHTS BOTTOM BAR & MODAL SYSTEMS
+   ═════════════════════════════════════════════════════════════════ */
+
+/* Story Viewer Bottom Bar for Own Stories */
+.sv-bottom-own-bar {
+  position: absolute !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  padding: 16px 20px calc(16px + env(safe-area-inset-bottom)) !important;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.3) 70%, transparent 100%) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  z-index: 50 !important;
+}
+
+.sv-own-views {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  color: #ffffff !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  background: rgba(255, 255, 255, 0.15) !important;
+  padding: 6px 12px !important;
+  border-radius: 20px !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+.sv-own-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.sv-btn-highlight {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  background: rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: #ffffff !important;
+  border-radius: 22px !important;
+  padding: 7px 14px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+.sv-btn-highlight:hover {
+  background: linear-gradient(135deg, #F58529, #DD2A7B) !important;
+  border-color: rgba(255, 255, 255, 0.6) !important;
+  transform: scale(1.05) !important;
+}
+
+.sv-btn-more {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.15) !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  color: #ffffff !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+}
+
+.sv-btn-more:hover {
+  background: rgba(237, 73, 86, 0.25) !important;
+  border-color: #ed4956 !important;
+  color: #ed4956 !important;
+}
+
+/* "Add to Highlights" Bottom Modal Sheet */
+.insta-add-hl-sheet {
+  width: 100% !important;
+  max-width: 440px !important;
+  background: #1e1e1e !important;
+  border-radius: 24px 24px 0 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.8) !important;
+  padding: 16px 20px calc(24px + env(safe-area-inset-bottom)) !important;
+  animation: popInSheet 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+}
+
+[data-theme="light"] .insta-add-hl-sheet {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.15) !important;
+}
+
+.insta-add-hl-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+.insta-add-hl-title {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  margin: 0 !important;
+}
+
+[data-theme="light"] .insta-add-hl-title {
+  color: #000000 !important;
+}
+
+.insta-add-hl-body {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+}
+
+.ia-hl-rail {
+  display: flex !important;
+  align-items: center !important;
+  gap: 16px !important;
+  overflow-x: auto !important;
+  padding: 8px 4px 12px 4px !important;
+  scrollbar-width: none !important;
+}
+
+.ia-hl-rail::-webkit-scrollbar {
+  display: none !important;
+}
+
+.ia-hl-item {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  transition: transform 0.15s ease !important;
+}
+
+.ia-hl-item:active {
+  transform: scale(0.94) !important;
+}
+
+.ia-hl-circle {
+  width: 60px !important;
+  height: 60px !important;
+  border-radius: 50% !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.25) !important;
+  background: #121212 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+  font-size: 20px !important;
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .ia-hl-circle {
+  background: #f4f4f5 !important;
+  border-color: rgba(0, 0, 0, 0.15) !important;
+  color: #000000 !important;
+}
+
+.ia-hl-circle img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.ia-hl-circle.new {
+  border: 1.5px dashed rgba(255, 255, 255, 0.5) !important;
+  font-size: 24px !important;
+}
+
+.ia-hl-label {
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  color: rgba(255, 255, 255, 0.85) !important;
+  max-width: 64px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  text-align: center !important;
+}
+
+[data-theme="light"] .ia-hl-label {
+  color: rgba(0, 0, 0, 0.85) !important;
+}
+
+.ia-new-form {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border-radius: 14px !important;
+  padding: 6px 12px !important;
+}
+
+[data-theme="light"] .ia-new-form {
+  background: #f4f4f5 !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+.ia-new-form input {
+  flex: 1 !important;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  padding: 6px 0 !important;
+}
+
+[data-theme="light"] .ia-new-form input {
+  color: #000000 !important;
+}
+
+.ia-btn-add {
+  background: #0095F6 !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 8px !important;
+  padding: 6px 14px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: opacity 0.15s ease !important;
+}
+
+.ia-btn-add:disabled {
+  opacity: 0.4 !important;
+  cursor: not-allowed !important;
+}
+
+/* Instagram Create / Edit Highlight Modal */
+.insta-create-hl-modal {
+  width: 100% !important;
+  max-width: 440px !important;
+  height: 84vh !important;
+  height: 84dvh !important;
+  background: #121212 !important;
+  border-radius: 24px 24px 0 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.8) !important;
+  animation: popInSheet 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+
+[data-theme="light"] .insta-create-hl-modal {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+.ich-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 14px 18px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme="light"] .ich-header {
+  border-bottom-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+.ich-title {
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .ich-title {
+  color: #000000 !important;
+}
+
+.ich-action-btn {
+  background: transparent !important;
+  border: none !important;
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  color: #0095F6 !important;
+  cursor: pointer !important;
+  padding: 4px 8px !important;
+}
+
+.ich-action-btn.cancel {
+  color: rgba(255, 255, 255, 0.7) !important;
+  font-weight: 500 !important;
+}
+
+[data-theme="light"] .ich-action-btn.cancel {
+  color: rgba(0, 0, 0, 0.6) !important;
+}
+
+/* Stories Archive 3-Column Picker Grid */
+.ich-archive-grid {
+  flex: 1 !important;
+  overflow-y: auto !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 3px !important;
+  padding: 3px !important;
+}
+
+.ich-archive-cell {
+  position: relative !important;
+  aspect-ratio: 9/16 !important;
+  background: #1c1c1e !important;
+  cursor: pointer !important;
+  overflow: hidden !important;
+}
+
+.ich-archive-cell img,
+.ich-archive-cell video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.ich-text-preview {
+  width: 100% !important;
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 8px !important;
+  font-size: 11px !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  text-align: center !important;
+}
+
+.ich-check-circle {
+  position: absolute !important;
+  top: 8px !important;
+  right: 8px !important;
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 50% !important;
+  border: 2px solid #ffffff !important;
+  background: rgba(0, 0, 0, 0.35) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  transition: all 0.15s ease !important;
+}
+
+.ich-archive-cell.selected .ich-check-circle {
+  background: #0095F6 !important;
+  border-color: #0095F6 !important;
+}
+
+/* Step 2: Cover & Title Input */
+.ich-cover-preview-step {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  padding: 32px 24px !important;
+  gap: 20px !important;
+}
+
+.ich-cover-circle {
+  width: 100px !important;
+  height: 100px !important;
+  border-radius: 50% !important;
+  border: 2px solid rgba(255, 255, 255, 0.3) !important;
+  overflow: hidden !important;
+  background: #1c1c1e !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4) !important;
+}
+
+.ich-cover-circle img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.ich-name-input {
+  width: 100% !important;
+  max-width: 280px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  border-radius: 12px !important;
+  padding: 12px 16px !important;
+  color: #ffffff !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  text-align: center !important;
+  outline: none !important;
+}
+
+[data-theme="light"] .ich-name-input {
+  background: #f4f4f5 !important;
+  border-color: rgba(0, 0, 0, 0.15) !important;
+  color: #000000 !important;
+}
+
+/* Instagram Private Account "Requested" Follow Button */
+.iph-btn-primary.requested {
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: rgba(255, 255, 255, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+}
+
+[data-theme="light"] .iph-btn-primary.requested {
+  background: #e4e4e7 !important;
+  color: #18181b !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+}
