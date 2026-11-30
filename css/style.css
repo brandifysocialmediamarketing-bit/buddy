@@ -14361,7 +14361,7 @@ body {
 
 /* 5. Radar Simulation Button */
 .radar-test-req-btn {
-  display: inline-flex;
+  display: none !important;
   align-items: center;
   gap: 5px;
   padding: 6px 12px;
@@ -14373,6 +14373,10 @@ body {
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s ease;
+}
+
+body.is-app-owner .radar-test-req-btn {
+  display: inline-flex !important;
 }
 
 .radar-test-req-btn:hover {
