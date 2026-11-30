@@ -17489,6 +17489,32 @@ body.keyboard-visible .composer {
   justify-content: center !important;
 }
 
+/* Instagram Profile Modal Stack Ordering */
+#insta-profile-overlay {
+  z-index: 100050 !important;
+}
+#insta-social-list-overlay {
+  z-index: 100070 !important;
+}
+#insta-edit-profile-overlay {
+  z-index: 100075 !important;
+}
+#insta-post-detail-overlay {
+  z-index: 100085 !important;
+}
+#insta-unfollow-overlay,
+#insta-remove-follower-overlay {
+  z-index: 100099 !important;
+  position: fixed !important;
+  inset: 0 !important;
+  background: rgba(0, 0, 0, 0.65) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
 #insta-add-highlight-overlay.hidden,
 #insta-highlight-options-overlay.hidden,
 #insta-create-highlight-overlay.hidden,
