@@ -966,10 +966,9 @@
             btnEl.className = 'isl-btn-action isl-btn-follow';
             const doesTargetFollowMe = _isFollowing(targetUser, me);
             btnEl.textContent = doesTargetFollowMe ? 'Follow Back' : 'Follow';
-            const encoded = encodeURIComponent(JSON.stringify(targetUser));
             btnEl.onclick = (e) => {
               e.stopPropagation();
-              toggleFollow(decodeURIComponent(encoded), btnEl);
+              toggleFollow(targetUser, btnEl);
             };
           }
 
