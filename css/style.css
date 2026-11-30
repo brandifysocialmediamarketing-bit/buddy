@@ -15288,11 +15288,12 @@ body.keyboard-visible .composer {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  padding: 16px 20px 10px !important;
+  padding: 42px 20px 10px !important; /* Generous headroom for floating thought bubble so it never clips */
 }
 
 .iph-avatar-col {
   position: relative !important;
+  margin-top: 6px !important;
 }
 
 .iph-thought-bubble {
