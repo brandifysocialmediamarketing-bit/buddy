@@ -918,17 +918,20 @@ const ChatManager = (() => {
             const msgTs = new Date(m.created_at).getTime();
             return !isNaN(msgTs) && msgTs >= effectiveCutoff;
           })
-          .map(m => ({
-            id: m.id,
-            from: m.sender_id === currentUser.id ? 'me' : 'them',
-            type: m.type || 'text',
-            body: m.body || '',
-            media: m.media_url,
-            duration: m.duration,
-            time: new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            seen: true,
-            reactions: []
-          }));
+          .map(m => {
+            const isMe = m.sender_id === currentUser.id;
+            return {
+              id: m.id,
+              from: isMe ? 'me' : 'them',
+              type: m.type || 'text',
+              body: m.body || '',
+              media: m.media_url,
+              duration: m.duration,
+              time: new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              seen: isMe ? (m.seen === true) : true,
+              reactions: []
+            };
+          });
         _renderMessages(conv);
         _saveCachedConversations();
         _renderChatList();
@@ -947,21 +950,23 @@ const ChatManager = (() => {
             const pending = conv.messages.find(m => m.from === 'me' && m.id.startsWith('m_') && m.body === (newMsg.body || '') && m.type === (newMsg.type || 'text'));
             if (pending) {
               pending.id = newMsg.id;
-              pending.seen = true;
+              pending.seen = (newMsg.seen === true);
+              _renderMessages(conv);
               return;
             }
           }
 
           if (!conv.messages.some(m => m.id === newMsg.id)) {
+            const isMe = newMsg.sender_id === currentUser.id;
             const incoming = {
               id: newMsg.id,
-              from: newMsg.sender_id === currentUser.id ? 'me' : 'them',
+              from: isMe ? 'me' : 'them',
               type: newMsg.type || 'text',
               body: newMsg.body || '',
               media: newMsg.media_url,
               duration: newMsg.duration,
               time: new Date(newMsg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              seen: true,
+              seen: isMe ? (newMsg.seen === true) : true,
               reactions: []
             };
             conv.messages.push(incoming);
