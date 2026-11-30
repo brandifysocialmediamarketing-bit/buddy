@@ -768,92 +768,89 @@
     };
 
     // Instagram Private Account: Create follow request instead of immediate follow
-    if (targetUser.is_private && !graph.following[meKey]?.some(u => _normalizeUserKey(u) === targetKey)) {
-      if (targetUser.is_private && !graph.following[meKey]?.some(u => _isUserMatch(u, targetClean))) {
-        _createFollowRequest(meClean, targetClean);
-        if (window.showToast) window.showToast(`📩 Follow request sent to @${targetClean.username}`);
-        if (btnEl) {
-          btnEl.className = 'isl-btn-action isl-btn-following requested';
-          btnEl.textContent = 'Requested';
-        }
-        _renderProfileView(currentViewedUserData || me);
-        return;
+    if (targetUser.is_private && !graph.following[meKey]?.some(u => _isUserMatch(u, targetClean))) {
+      _createFollowRequest(meClean, targetClean);
+      if (window.showToast) window.showToast(`📩 Follow request sent to @${targetClean.username}`);
+      if (btnEl) {
+        btnEl.className = 'isl-btn-action isl-btn-following requested';
+        btnEl.textContent = 'Requested';
       }
+      _renderProfileView(currentViewedUserData || me);
+      return;
+    }
 
-      if (!graph.following[meKey].some(u => _normalizeUserKey(u) === targetKey)) {
-        if (!graph.following[meKey].some(u => _isUserMatch(u, targetClean))) {
-          graph.following[meKey].unshift(targetClean);
+    // Public follow logic
+    if (!graph.following[meKey].some(u => _isUserMatch(u, targetClean))) {
+      graph.following[meKey].unshift(targetClean);
+    }
+    if (!graph.followers[targetKey].some(u => _isUserMatch(u, meClean))) {
+      graph.followers[targetKey].unshift(meClean);
+    }
+    _saveSocialGraph(graph);
+
+    // Also update me.following in user_profile & buddy_user
+    if (me) {
+      if (!Array.isArray(me.following)) me.following = [];
+      if (!me.following.some(u => _isUserMatch(u, targetClean))) {
+        me.following.unshift(targetClean);
+      }
+      try {
+        localStorage.setItem('user_profile', JSON.stringify(me));
+        localStorage.setItem('buddy_user', JSON.stringify(me));
+        const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
+        if (sess && sess.user) {
+          sess.user.following = me.following;
+          localStorage.setItem('buddy-session', JSON.stringify(sess));
         }
-        if (!graph.followers[targetKey].some(u => _normalizeUserKey(u) === meKey)) {
-          if (!graph.followers[targetKey].some(u => _isUserMatch(u, meClean))) {
-            graph.followers[targetKey].unshift(meClean);
-          }
-          _saveSocialGraph(graph);
+      } catch (e) {}
+    }
 
-          // Push to server social API
-          fetch('/api/users/follow', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ followerUser: meClean, targetUser: targetClean, action: 'follow' })
-          }).catch(() => { });
-          // Instantly update UI DOM counters
-          _updateDomSocialStats(meKey);
-          _updateDomSocialStats(targetKey);
+    // Instantly update UI DOM counters
+    _updateDomSocialStats(meKey);
+    _updateDomSocialStats(targetKey);
 
-          if (btnEl) {
-            btnEl.className = 'isl-btn-action isl-btn-following';
-            btnEl.textContent = 'Following';
-            const encoded = encodeURIComponent(JSON.stringify(targetClean));
-            btnEl.onclick = (e) => {
-              e.stopPropagation();
-              openUnfollowSheet(decodeURIComponent(encoded), btnEl);
-            };
-          }
+    if (btnEl) {
+      btnEl.className = 'isl-btn-action isl-btn-following';
+      btnEl.textContent = 'Following';
+      const encoded = encodeURIComponent(JSON.stringify(targetClean));
+      btnEl.onclick = (e) => {
+        e.stopPropagation();
+        openUnfollowSheet(decodeURIComponent(encoded), btnEl);
+      };
+    }
 
-          if (currentSocialModalUserKey) {
-            _renderSocialListRowsOnly();
-          }
+    if (currentSocialModalUserKey) {
+      _renderSocialListRowsOnly();
+    }
 
-          if (window.showToast) window.showToast(`✅ Following @${targetClean.username}`);
+    if (window.showToast) window.showToast(`✅ Following @${targetClean.username}`);
 
-          try {
-            await fetch('/api/users/follow', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ followerUser: meClean, targetUser: targetClean, action: 'follow' })
-            });
-          } catch (e) { }
+    try {
+      await fetch('/api/users/follow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ followerUser: meClean, targetUser: targetClean, action: 'follow' })
+      });
+    } catch (e) { }
 
-          // Notify target in Activity Manager
-          if (window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
-            window.ActivityManager.addActivity({
-              type: 'follow',
-              sender_id: me.id,
-              sender_name: me.name,
-              sender_username: me.username,
-              sender_color: me.avatar_color,
-              sender_verified: me.is_verified,
-              text: 'started following you.'
-            });
-          }
+    // Notify target in Activity Manager
+    if (window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
+      window.ActivityManager.addActivity({
+        type: 'follow',
+        sender_id: me.id,
+        sender_name: me.name,
+        sender_username: me.username,
+        sender_color: me.avatar_color,
+        sender_verified: me.is_verified,
+        text: 'started following you.'
+      });
+    }
 
-          if (window.showToast) window.showToast(`✅ Following @${targetClean.username}`);
-
-          if (btnEl) {
-            btnEl.className = 'isl-btn-action isl-btn-following';
-            btnEl.textContent = 'Following';
-            const encoded = encodeURIComponent(JSON.stringify(targetClean));
-            btnEl.onclick = (e) => {
-              e.stopPropagation();
-              openUnfollowSheet(decodeURIComponent(encoded), btnEl);
-            };
-          }
-
-          _renderProfileView(currentViewedUserData || me);
-          if (currentSocialModalUserKey) {
-            _renderSocialListRowsOnly();
-          }
-        }
+    _renderProfileView(currentViewedUserData || me);
+    if (currentSocialModalUserKey) {
+      _renderSocialListRowsOnly();
+    }
+  }
 
         // ── Instagram Unfollow Action Sheet ──
         function openUnfollowSheet(targetUserOrKey, btnEl = null) {
