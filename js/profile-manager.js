@@ -896,7 +896,11 @@
 
     const me = _getCurrentUser();
     const user = currentViewedUserData || (currentViewedUserId === me.id ? me : { id: currentViewedUserId });
-    const isLocked = user.is_private && !isAcceptedFollower;
+    const cleanTargetUname = (user.username || '').replace(/^@/, '').toLowerCase();
+    const cleanMeUname = (me.username || '').replace(/^@/, '').toLowerCase();
+    const isMe = Boolean(user.id === me.id || (cleanTargetUname && cleanTargetUname === cleanMeUname));
+    const isAcceptedFollower = isMe || _isFollowing(me, user);
+    const isLocked = Boolean(user.is_private && !isAcceptedFollower);
     _renderContentGrid(user, isLocked);
   }
 
