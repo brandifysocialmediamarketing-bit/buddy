@@ -2064,6 +2064,73 @@
     </div>
   </div>
 
+  <!-- Hidden File Input for Direct Profile Picture Upload -->
+  <input type="file" id="insta-direct-avatar-input" accept="image/*" style="display:none;" onchange="ProfileManager.handleDirectAvatarUpload(this)" />
+
+  <!-- INSTAGRAM AVATAR ACTION SHEET (Change Profile Photo / Story) -->
+  <div class="modal-overlay hidden" id="insta-avatar-action-overlay" onclick="if(event.target===this)ProfileManager.closeAvatarActionSheet()">
+    <div class="insta-unfollow-sheet" id="insta-avatar-action-content">
+      <div class="ius-avatar-wrap" id="iaa-avatar-preview">
+        <div class="ius-avatar" id="iaa-avatar-inner">U</div>
+      </div>
+      <div class="ius-title" style="margin-bottom:12px;">Change Profile Photo</div>
+      <div class="ius-divider"></div>
+      <button type="button" class="ius-option-btn primary-action" style="color:#0095F6; font-weight:700;" onclick="ProfileManager.triggerAvatarFilePicker()">New Profile Picture</button>
+      <div class="ius-divider"></div>
+      <button type="button" class="ius-option-btn" onclick="ProfileManager.triggerAddStoryFromAvatar()">Add to Story</button>
+      <div class="ius-divider" id="iaa-divider-remove" style="display:none;"></div>
+      <button type="button" class="ius-option-btn danger" id="iaa-btn-remove-avatar" style="display:none;" onclick="ProfileManager.removeProfileAvatar()">Remove Current Picture</button>
+      <div class="ius-divider"></div>
+      <button type="button" class="ius-option-btn" onclick="ProfileManager.closeAvatarActionSheet()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- INSTAGRAM NOTE COMPOSER MODAL (Share a Thought) -->
+  <div class="modal-overlay hidden" id="insta-note-composer-overlay" onclick="if(event.target===this)ProfileManager.closeNoteComposer()">
+    <div class="insta-note-sheet" id="insta-note-composer-content">
+      <div class="in-header">
+        <button type="button" class="in-btn-cancel" onclick="ProfileManager.closeNoteComposer()">Cancel</button>
+        <span class="in-header-title">New note</span>
+        <button type="button" class="in-btn-share" id="in-btn-share-note" onclick="ProfileManager.shareThoughtNote()" disabled>Share</button>
+      </div>
+      <div class="in-stage">
+        <!-- Floating Thought Bubble -->
+        <div class="in-thought-cloud-wrap">
+          <div class="in-thought-bubble">
+            <textarea id="in-thought-input" placeholder="Share what's on your mind..." maxlength="60" rows="2" oninput="ProfileManager.handleNoteInput(this)"></textarea>
+          </div>
+          <div class="in-bubble-dot in-dot-1"></div>
+          <div class="in-bubble-dot in-dot-2"></div>
+        </div>
+        <!-- Centered Avatar -->
+        <div class="in-avatar-wrap">
+          <div class="in-avatar" id="in-avatar-preview">U</div>
+        </div>
+        <div class="in-char-count" id="in-char-count">0/60</div>
+        <div class="in-hint-box">
+          <div class="in-hint-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            Followers you follow back can see your note for 24 hours.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTAGRAM NOTE OPTIONS ACTION SHEET (Leave new note / Delete note) -->
+  <div class="modal-overlay hidden" id="insta-note-options-overlay" onclick="if(event.target===this)ProfileManager.closeNoteOptionsSheet()">
+    <div class="insta-unfollow-sheet" id="insta-note-options-content">
+      <div class="ius-title" id="ino-current-note" style="margin-top:16px; padding: 0 16px; font-size:15px; font-weight:700;">Note</div>
+      <div class="ius-desc" style="margin-bottom:12px;">Visible to your followers on your profile.</div>
+      <div class="ius-divider"></div>
+      <button type="button" class="ius-option-btn primary-action" style="color:#0095F6; font-weight:700;" onclick="ProfileManager.openNoteComposerFromOptions()">Leave a new note</button>
+      <div class="ius-divider"></div>
+      <button type="button" class="ius-option-btn danger" onclick="ProfileManager.deleteThoughtNote()">Delete note</button>
+      <div class="ius-divider"></div>
+      <button type="button" class="ius-option-btn" onclick="ProfileManager.closeNoteOptionsSheet()">Cancel</button>
+    </div>
+  </div>
+
   <!-- INSTAGRAM-STYLE SHARE / FORWARD MODAL -->
   <div class="modal-overlay hidden" id="forward-overlay"
     onclick="if(event.target===this)ChatManager.closeForwardModal()">
