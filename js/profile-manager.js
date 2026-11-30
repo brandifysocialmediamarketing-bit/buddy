@@ -2971,17 +2971,31 @@
     if (!postId) return;
     const me = _getCurrentUser();
     const key = 'buddy_saved_posts_' + me.id;
+    const dataKey = 'buddy_saved_posts_data_' + me.id;
     let saved = [];
+    let savedData = [];
     try { saved = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { }
+    try { savedData = JSON.parse(localStorage.getItem(dataKey) || '[]'); } catch (e) { }
     const idx = saved.indexOf(postId);
     if (idx >= 0) {
       saved.splice(idx, 1);
+      savedData = savedData.filter(p => p && p.id !== postId);
       if (window.showToast) window.showToast('Removed from Saved');
     } else {
       saved.unshift(postId);
+      try {
+        const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
+        const found = allPosts.find(p => p && p.id === postId);
+        if (found) {
+          savedData = [found, ...savedData.filter(p => p && p.id !== postId)].slice(0, 40);
+        }
+      } catch (e) { }
       if (window.showToast) window.showToast('🔖 Saved to your profile');
     }
-    try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) { }
+    try {
+      localStorage.setItem(key, JSON.stringify(saved));
+      localStorage.setItem(dataKey, JSON.stringify(savedData));
+    } catch (e) { }
     openPostDetail(postId);
     if (activeTab === 'saved') _renderProfileView(currentViewedUserData || me);
   }
