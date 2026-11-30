@@ -1553,6 +1553,7 @@
               ...sess,
               name: me.name,
               username: me.username,
+              category: me.category || '',
               bio: me.bio,
               avatar: me.avatar,
               is_private: me.is_private,
