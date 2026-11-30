@@ -1647,6 +1647,20 @@
         // ── Create & Upload New Post (Instagram Aspect Ratios, Filters, Locations, Emojis) ──
         let currentPostRatio = '1 / 1';
         let currentPostFilter = 'none';
+        let currentPostKind = 'post'; // 'post' | 'reel'
+
+        function setPostKind(kind, btnEl) {
+          currentPostKind = kind === 'reel' ? 'reel' : 'post';
+          document.querySelectorAll('.icp-kind-btn').forEach(b => b.classList.remove('active'));
+          if (btnEl) btnEl.classList.add('active');
+          if (currentPostKind === 'reel') {
+            const reelRatioBtn = document.querySelector('.icp-ratio-btn[data-ratio="9 / 16"]');
+            setPostAspectRatio('9 / 16', reelRatioBtn);
+          } else {
+            const sqRatioBtn = document.querySelector('.icp-ratio-btn[data-ratio="1 / 1"]');
+            setPostAspectRatio('1 / 1', sqRatioBtn);
+          }
+        }
 
         function setPostAspectRatio(ratio, btnEl) {
           currentPostRatio = ratio;
