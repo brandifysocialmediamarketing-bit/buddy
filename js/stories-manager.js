@@ -569,6 +569,9 @@ const StoriesManager = (() => {
 
     const currentUser = _getCurrentUser();
     const isMyStory = story.user_id === currentUser.id;
+    if (!isMyStory) {
+      _recordStoryViewer(story);
+    }
     const container = document.getElementById('story-viewer-content');
     if (!container) return;
 
@@ -635,14 +638,25 @@ const StoriesManager = (() => {
         <!-- Bottom Bar: Own Story Actions (Highlight & More) or Reply Bar -->
         ${isMyStory && !state.isHighlightViewer ? `
           <div class="sv-bottom-own-bar">
-            <div class="sv-own-views">
+            <div class="sv-own-views" id="sv-btn-open-viewers" onclick="StoriesManager.openStoryViewersSheet()" style="cursor:pointer;" title="Viewers list">
               <span class="sv-eye-icon">👁️</span>
-              <span class="sv-views-count">${(story.views && story.views.length) || 1}</span>
+              <span class="sv-views-count">${(story.views && story.views.length) || 0}</span>
             </div>
             <div class="sv-own-actions">
               <button type="button" class="sv-btn-highlight" id="sv-btn-highlight" title="Add to Highlights">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                   <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
+                </svg>
+                <span>Highlight</span>
+              </button>
+              <button type="button" class="sv-btn-more" id="sv-btn-delete-story" title="Delete Story">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
                 </svg>
                 <span>Highlight</span>
               </button>
