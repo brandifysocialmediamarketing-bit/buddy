@@ -115,13 +115,18 @@ document.addEventListener('click', (e) => {
     if (overlay) overlay.classList.add('hidden');
   }
 
-  // 2. PROFILE BUTTON
+  // 2. PROFILE BUTTON (Always opens authentic Instagram Profile for every user)
   if (e.target.closest('#profile-open-btn')) {
     if (window.ProfileManager && typeof window.ProfileManager.openMyProfile === 'function') {
       window.ProfileManager.openMyProfile();
     } else {
-      const overlay = document.getElementById('profile-overlay');
-      if (overlay) overlay.classList.remove('hidden');
+      setTimeout(() => {
+        if (window.ProfileManager && typeof window.ProfileManager.openMyProfile === 'function') {
+          window.ProfileManager.openMyProfile();
+        } else {
+          document.getElementById('insta-profile-overlay')?.classList.remove('hidden');
+        }
+      }, 50);
     }
   }
 
