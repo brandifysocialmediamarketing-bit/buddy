@@ -1704,7 +1704,10 @@
           </div>
           <div>
             <div class="ipd-author-name">${_escapeHtml(authorUser.username || authorUser.name)}</div>
-            <div class="ipd-author-sub">${_formatTimeAgo(post.created_at)}</div>
+            <div class="ipd-author-sub">
+              ${post.location ? `<span style="color:#0095f6; font-weight:600;">📍 ${_escapeHtml(post.location)}</span> • ` : ''}
+              ${_formatTimeAgo(post.created_at)}
+            </div>
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
@@ -1719,9 +1722,9 @@
 
       <div class="ipd-media-wrap" id="ipd-media-box-${post.id}" ondblclick="ProfileManager.likePost('${post.id}')">
         ${post.media_type === 'video' ? `
-          <video src="${post.media_url}" autoplay loop playsinline controls style="width:100%; height:100%; object-fit:contain; background:#000;"></video>
+          <video src="${post.media_url}" autoplay loop playsinline controls style="width:100%; height:100%; object-fit:contain; background:#000; filter:${post.filter || 'none'};"></video>
         ` : `
-          <img src="${post.media_url}" alt="Post Media" style="width:100%; height:100%; object-fit:contain; background:#000;" />
+          <img src="${post.media_url}" alt="Post Media" style="width:100%; height:100%; object-fit:contain; background:#000; filter:${post.filter || 'none'};" />
         `}
         <div class="ipd-heart-anim hidden" id="ipd-heart-${post.id}">❤️</div>
       </div>
@@ -1747,6 +1750,12 @@
       ${post.caption ? `
         <div class="ipd-caption-row">
           <b>${_escapeHtml(authorUser.username || authorUser.name)}</b> ${_formatCaption(post.caption)}
+        </div>
+      ` : ''}
+
+      ${post.tags ? `
+        <div style="padding: 0 14px 6px; font-size:12px; color:rgba(255,255,255,0.7);">
+          <span style="color:#0095f6; font-weight:600;">🏷️ In this post:</span> ${_escapeHtml(post.tags)}
         </div>
       ` : ''}
 
