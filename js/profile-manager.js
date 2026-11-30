@@ -869,6 +869,22 @@
     graph.followers[targetKey] = (graph.followers[targetKey] || []).filter(u => !_isUserMatch(u, me));
     _saveSocialGraph(graph);
 
+    // Also sync me.following inside user_profile and buddy_user storage
+    if (me) {
+      if (Array.isArray(me.following)) {
+        me.following = me.following.filter(u => !_isUserMatch(u, targetUser));
+      }
+      try {
+        localStorage.setItem('user_profile', JSON.stringify(me));
+        localStorage.setItem('buddy_user', JSON.stringify(me));
+        const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
+        if (sess && sess.user) {
+          sess.user.following = me.following;
+          localStorage.setItem('buddy-session', JSON.stringify(sess));
+        }
+      } catch (e) {}
+    }
+
     // 2. Instantly update UI DOM counters & rows
     _updateDomSocialStats(meKey);
     _updateDomSocialStats(targetKey);
