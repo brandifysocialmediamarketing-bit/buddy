@@ -1523,6 +1523,7 @@
         function saveEditedProfile() {
           const nameInput = document.getElementById('iep-input-name');
           const usernameInput = document.getElementById('iep-input-username');
+          const categoryInput = document.getElementById('iep-input-category');
           const noteInput = document.getElementById('iep-input-note');
           const bioInput = document.getElementById('iep-input-bio');
           const websiteInput = document.getElementById('iep-input-website');
@@ -1532,6 +1533,7 @@
           const me = _getCurrentUser();
           me.name = nameInput ? nameInput.value.trim() || me.name : me.name;
           me.username = usernameInput ? usernameInput.value.trim().toLowerCase().replace(/[^a-z0-9_.]/g, '') || me.username : me.username;
+          me.category = categoryInput ? categoryInput.value.trim() : (me.category || '');
           me.thought_note = noteInput ? noteInput.value.trim() : me.thought_note;
           me.bio = bioInput ? bioInput.value.trim() : me.bio;
           me.website = websiteInput ? websiteInput.value.trim() : me.website;
