@@ -198,10 +198,21 @@ const ChatManager = (() => {
     } catch (e) { }
   }
 
+  function _isSenderMe(senderId) {
+    if (!senderId || !currentUser) return false;
+    const sid = String(senderId).trim().toLowerCase();
+    if (currentUser.id && String(currentUser.id).trim().toLowerCase() === sid) return true;
+    if (currentUser.username) {
+      const clean = String(currentUser.username).replace(/^@/, '').trim().toLowerCase();
+      if (sid === clean || sid === '@' + clean) return true;
+    }
+    return false;
+  }
+
   // Handle global incoming realtime messages
   async function _handleGlobalIncomingMessage(m) {
     if (!m || !currentUser || !currentUser.id) return;
-    if (m.sender_id === currentUser.id) return;
+    if (_isSenderMe(m.sender_id)) return;
     if (m.body === '[cleared]') return;
 
     let conv = conversations.find(c => c.id === m.conversation_id);
