@@ -951,6 +951,9 @@ create policy "Allow delete buddy backups" on public.buddy_system_backups for de
                 <button class="btn btn-secondary btn-sm" onclick="restoreBackup('${b.filename}')">
                   🔄 Restore
                 </button>
+                <button class="btn btn-secondary btn-sm" onclick="deleteBackup('${b.filename}')" style="color:#EF4444; border-color:rgba(239,68,68,0.35);" title="Delete from Local & Cloud">
+                  🗑️ Delete
+                </button>
               </div>
             </div>
           `;
