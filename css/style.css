@@ -4056,14 +4056,19 @@ body {
 
 #auth-screen:not(.hidden) {
   display: flex !important;
+  flex-direction: column !important;
   align-items: center !important;
-  justify-content: center !important;
+  justify-content: flex-start !important;
   position: fixed !important;
   inset: 0 !important;
   z-index: 1000 !important;
   background: var(--bg) !important;
   visibility: visible !important;
   pointer-events: auto !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  padding: max(20px, env(safe-area-inset-top, 20px)) 16px max(30px, env(safe-area-inset-bottom, 30px)) !important;
+  box-sizing: border-box !important;
 }
 
 #app-screen:not(.hidden) {
