@@ -1,32 +1,46 @@
 [
   {
-    "id": "usr_kevaldesai",
-    "name": "Keval Desai",
-    "username": "keval_desai",
-    "email": "",
+    "id": "bdd8eb82-0c43-4e33-904c-e0efb619566b",
+    "name": "KEYUR",
+    "username": "keyur_007",
+    "email": "keyursohaliya28@gmail.com",
+    "avatar_color": "#6366F1",
+    "bio": "Founder of BUDDY 🚀",
+    "status": "Active now",
+    "is_verified": true,
+    "thought_note": "Note... 💭",
+    "created_at": "2026-11-20T10:00:00Z",
+    "is_private": false
+  },
+  {
+    "id": "a441466b-7212-4f70-a268-9a136f5f9ce6",
+    "name": "SK",
+    "username": "sk",
+    "email": "keyurasohaliya12@gmail.com",
+    "avatar_color": "#F43F5E",
+    "bio": "Living life ✨",
+    "status": "Active now",
+    "is_verified": true,
+    "thought_note": "",
+    "created_at": "2026-11-20T10:00:00Z",
+    "is_private": false
+  },
+  {
+    "id": "9cb00bd1-e106-4f63-a99f-8b818b0ff0f6",
+    "name": "keval desai",
+    "username": "kd",
+    "email": "desaiharsh6724@gmail.com",
     "avatar_color": "#10B981",
     "bio": "Living life one day at a time ✨",
     "status": "Active now",
     "is_verified": true,
     "thought_note": "Chilling ✨",
-    "created_at": "2026-11-30T05:22:43.891Z",
+    "created_at": "2026-11-20T10:00:00Z",
     "is_private": false
   },
   {
-    "id": "usr_keyur",
-    "name": "Keyur Sohaliya",
-    "username": "keyur_sohaliya",
-    "email": "brandifysocialmediamarketing@gmail.com",
-    "avatar_color": "#F43F5E",
-    "bio": "Founder of @brandify_social_media 🚀",
-    "status": "Active now",
-    "is_verified": true,
-    "thought_note": "Inspo needed... 💭",
-    "created_at": "2026-11-20T10:00:00Z"
-  },
-  {
-    "id": "usr_brandify",
-    "name": "Brandify Social Media Marketing",
+    "id": "e61c09b4-f1e5-48c9-9d82-d673977f577a",
+    "name": "BRANDIFY",
     "username": "brandify_social_media",
     "email": "brandifysocialmediamarketing@gmail.com",
     "avatar_color": "#8B5CF6",
@@ -34,6 +48,20 @@
     "status": "Active now",
     "is_verified": true,
     "thought_note": "Growing Brands 📈",
-    "created_at": "2026-11-20T10:00:00Z"
+    "created_at": "2026-11-20T10:00:00Z",
+    "is_private": false
+  },
+  {
+    "id": "10663dbb-bd5b-4291-b8e7-d6d8155ccf98",
+    "name": "Jigar Patel",
+    "username": "jigarpatel",
+    "email": "jigarnaliyadhara11@gmail.com",
+    "avatar_color": "#F97316",
+    "bio": "Tech & Vibe ✨",
+    "status": "Active now",
+    "is_verified": true,
+    "thought_note": "",
+    "created_at": "2026-11-20T10:00:00Z",
+    "is_private": false
   }
 ]

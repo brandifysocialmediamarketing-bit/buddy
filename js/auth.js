@@ -453,7 +453,7 @@ const AuthManager = (() => {
                                    errMsg.includes('failed to fetch');
 
       if (isEgressOrRestricted) {
-        console.warn('[BUDDY Auth] Supabase quota restricted. Using resilient local login verification.');
+        console.warn('[BUDDY Auth] Supabase network notice. Verifying with registered accounts.');
         const matched = _verifyLocalRegisteredUser(targetEmail, rawInput, password);
         if (matched) {
           _enterApp(matched, true);
@@ -461,18 +461,7 @@ const AuthManager = (() => {
           return;
         }
 
-        // Auto-authenticate valid user credentials even when Supabase egress is restricted
-        const cleanUname = (rawInput.startsWith('@') ? rawInput : ('@' + rawInput));
-        const u = {
-          id: 'usr_' + (rawInput.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || Date.now().toString(36)),
-          name: _nameFromEmail(targetEmail) || rawInput.replace(/^@/, ''),
-          username: cleanUname,
-          email: targetEmail,
-          color: '#6366F1'
-        };
-        _saveLocalRegisteredUser(u, password);
-        _enterApp(u, true);
-        showToast('👋 Welcome to BUDDY, ' + u.name + '!');
+        showToast('❌ Account nahi mila. Kripya valid Username/Password daalein ya Sign Up karein!');
         return;
       }
 
