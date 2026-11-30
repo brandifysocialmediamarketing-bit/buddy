@@ -1591,7 +1591,7 @@ const ChatManager = (() => {
       }).then(inserted => {
         if (inserted && inserted.id) {
           msg.id = inserted.id;
-          msg.seen = true;
+          msg.seen = false;
           _renderMessages(conv);
         }
       }).catch(err => {
@@ -1606,6 +1606,10 @@ const ChatManager = (() => {
     if (statusEl) statusEl.textContent = 'BUDDY AI is thinking... 💭';
 
     setTimeout(() => {
+      // Mark sender message as seen when AI replies
+      const lastUserMsg = conv.messages.filter(m => m.from === 'me').pop();
+      if (lastUserMsg) lastUserMsg.seen = true;
+
       const reply = _generateAIResponse(userText);
       const aiMsg = {
         id: 'ai_' + Date.now(),
