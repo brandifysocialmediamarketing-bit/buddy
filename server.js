@@ -1343,6 +1343,85 @@ function handleRequest(req, res) {
     }));
   }
 
+  // ── USER POSTS API (GET, POST, DELETE /api/posts) ──
+  if (reqPath === '/api/posts') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    if (req.method === 'GET') {
+      const qUser = (parsedUrl.searchParams.get('userId') || parsedUrl.searchParams.get('user') || parsedUrl.searchParams.get('username') || '').trim();
+      const allPosts = loadPosts();
+      if (!qUser) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: true, posts: allPosts }));
+      }
+      const cleanQ = getCleanUserKey(qUser);
+      const filtered = allPosts.filter(p => {
+        if (!p) return false;
+        if (p.user_id && String(p.user_id).trim() === qUser) return true;
+        if (p.author_id && String(p.author_id).trim() === qUser) return true;
+        if (p.user_username && getCleanUserKey(p.user_username) === cleanQ) return true;
+        if (p.author_username && getCleanUserKey(p.author_username) === cleanQ) return true;
+        return false;
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ success: true, posts: filtered }));
+    }
+
+    if (req.method === 'POST') {
+      getRequestBody(req, (err, payload) => {
+        if (err || !payload) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Invalid post payload' }));
+        }
+        const allPosts = loadPosts();
+        if (Array.isArray(payload)) {
+          let updatedCount = 0;
+          payload.forEach(item => {
+            if (item && item.id) {
+              const idx = allPosts.findIndex(p => p && p.id === item.id);
+              if (idx >= 0) allPosts[idx] = { ...allPosts[idx], ...item };
+              else { allPosts.unshift(item); updatedCount++; }
+            }
+          });
+          savePosts(allPosts);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: true, count: allPosts.length }));
+        } else if (payload.id) {
+          const idx = allPosts.findIndex(p => p && p.id === payload.id);
+          if (idx >= 0) {
+            allPosts[idx] = { ...allPosts[idx], ...payload };
+          } else {
+            allPosts.unshift(payload);
+          }
+          savePosts(allPosts);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: true, post: payload }));
+        } else {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Missing post id' }));
+        }
+      });
+      return;
+    }
+
+    if (req.method === 'DELETE') {
+      const postId = (parsedUrl.searchParams.get('id') || '').trim();
+      if (!postId) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: 'Missing id parameter' }));
+      }
+      let allPosts = loadPosts();
+      const initialLen = allPosts.length;
+      allPosts = allPosts.filter(p => p && p.id !== postId);
+      savePosts(allPosts);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ success: true, deleted: postId, removed: initialLen !== allPosts.length }));
+    }
+  }
+
   // ── PRESENCE HEARTBEAT (POST /api/presence/heartbeat) ──
   if (reqPath === '/api/presence/heartbeat') {
     res.setHeader('Access-Control-Allow-Origin', '*');
