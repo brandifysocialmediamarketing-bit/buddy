@@ -1087,7 +1087,16 @@
     const isTargetMe = targetKey === meKey;
 
     const graph = _getSocialGraph();
-    const rawList = currentSocialModalTab === 'followers' ? (graph.followers[targetKey] || []) : (graph.following[targetKey] || []);
+    const followers = graph.followers[targetKey] || [];
+    const following = graph.following[targetKey] || [];
+    const rawList = currentSocialModalTab === 'followers' ? followers : following;
+
+    // Update Tab Counters in Modal Header
+    const tabBtns = document.querySelectorAll('.isl-tab');
+    if (tabBtns && tabBtns.length >= 2) {
+      tabBtns[0].textContent = `${followers.length} Followers`;
+      tabBtns[1].textContent = `${following.length} Following`;
+    }
 
     let list = rawList;
     if (currentSocialSearchTerm) {
