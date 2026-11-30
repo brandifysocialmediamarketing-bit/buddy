@@ -17463,3 +17463,12 @@ body.keyboard-visible .composer {
 [data-theme="light"] .in-hint-title {
   color: rgba(0, 0, 0, 0.7) !important;
 }
+
+/* Force hide old legacy profile-overlay */
+#profile-overlay {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  z-index: -9999 !important;
+}
