@@ -298,6 +298,11 @@ const ActivityManager = (() => {
       }
     }
 
+    // Call ProfileManager to accept follow request
+    if (window.ProfileManager && typeof window.ProfileManager.acceptFollowRequest === 'function') {
+      window.ProfileManager.acceptFollowRequest(buddyId);
+    }
+
     // Play confirmation chime
     _playChime();
 
