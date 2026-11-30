@@ -179,11 +179,7 @@ document.addEventListener('click', (e) => {
     moodChip.classList.add('active');
   }
 
-  // 8. CONVERSATION DETAILS (INFO) MODAL
-  if (e.target.closest('#chat-info-btn') || e.target.closest('#chat-peer-info-click')) {
-    const overlay = document.getElementById('chat-info-overlay');
-    if (overlay) overlay.classList.remove('hidden');
-  }
+  // 8. CONVERSATION DETAILS (INFO) MODAL (Handled by ChatManager -> opens Instagram Profile)
   if (e.target.closest('#close-info-btn')) {
     const overlay = document.getElementById('chat-info-overlay');
     if (overlay) overlay.classList.add('hidden');
