@@ -249,12 +249,15 @@ input {
 
 /* ─── AUTH SCREEN ─── */
 #auth-screen {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  overflow: hidden;
-  background: var(--bg);
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  padding: max(20px, env(safe-area-inset-top, 20px)) 16px max(30px, env(safe-area-inset-bottom, 30px)) !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  background: var(--bg) !important;
+  box-sizing: border-box !important;
 }
 
 .auth-bg {
