@@ -17856,3 +17856,47 @@ body {
     max-height: min(92vh, calc(var(--app-vh, 100dvh) - 24px)) !important;
   }
 }
+
+/* Instagram Post Creator Ratio Strip & Advanced Toggles */
+.icp-ratio-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+
+.icp-advanced-opts {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  margin-top: 12px !important;
+  padding: 12px 14px !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.icp-opt-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  color: rgba(255, 255, 255, 0.9) !important;
+  cursor: pointer !important;
+}
+
+.icp-opt-row input[type="checkbox"] {
+  width: 18px !important;
+  height: 18px !important;
+  accent-color: #0095f6 !important;
+  cursor: pointer !important;
+}
+
+[data-theme="light"] .icp-advanced-opts {
+  background: rgba(0, 0, 0, 0.04) !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+[data-theme="light"] .icp-opt-row {
+  color: #111827 !important;
+}
