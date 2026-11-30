@@ -826,9 +826,15 @@ const ChatManager = (() => {
     _saveCachedConversations();
     _renderChatList();
 
-    // Mark all unseen messages as seen in Supabase database ONLY if accepted / not a pending request
+    // Mark all unseen messages as seen in Supabase database ONLY if accepted / not a pending request AND tab is visible
     if (!isPendingReq && !conv.isAI && window.BuddySupabase && currentUser && currentUser.id) {
-      BuddySupabase.markConversationMessagesAsSeen(conv.id, currentUser.id);
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        setTimeout(() => {
+          if (activeConvId === conv.id && document.visibilityState === 'visible') {
+            BuddySupabase.markConversationMessagesAsSeen(conv.id, currentUser.id);
+          }
+        }, 1200);
+      }
     }
 
     const displayName = conv.nickname || conv.name;
