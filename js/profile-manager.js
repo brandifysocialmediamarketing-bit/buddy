@@ -510,8 +510,8 @@
           </div>
           <div class="ipl-title">This Account is Private</div>
           <div class="ipl-desc">Follow this account to see their photos, reels, and stories.</div>
-          <button type="button" class="btn-primary ipl-btn" onclick="ProfileManager.toggleFollow('${user.id}')">
-            Follow
+          <button type="button" class="btn-primary ipl-btn ${isRequested ? 'requested' : ''}" onclick="${isRequested ? `ProfileManager.cancelFollowRequest('${user.id}')` : `ProfileManager.toggleFollow('${user.id}')`}">
+            ${isRequested ? 'Requested' : 'Follow'}
           </button>
         </div>
       `;
