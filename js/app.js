@@ -87,8 +87,7 @@ document.addEventListener('click', (e) => {
   // VIEW DETAILS FROM 3-DOTS MENU
   if (e.target.closest('#view-profile-item')) {
     document.getElementById('chat-more-drop')?.classList.add('hidden');
-    const overlay = document.getElementById('chat-info-overlay');
-    if (overlay) overlay.classList.remove('hidden');
+    return;
   }
 
   // TOGGLE PIN FROM 3-DOTS MENU
