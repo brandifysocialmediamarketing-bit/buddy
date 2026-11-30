@@ -700,6 +700,29 @@ const StoriesManager = (() => {
     const closeBtn = document.getElementById('sv-btn-close-viewer');
     if (closeBtn) closeBtn.onclick = () => closeStoryViewer();
 
+    // Viewers list button (when viewing own active story)
+    const viewsBtn = document.getElementById('sv-btn-open-viewers');
+    if (viewsBtn) {
+      viewsBtn.onclick = () => openStoryViewersSheet(story);
+    }
+
+    // Swipe up on story slide to view story activity / seen list
+    const slideBox = document.getElementById('sv-slide-box');
+    if (slideBox && isMyStory) {
+      let touchStartY = 0;
+      slideBox.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches[0]) touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+      slideBox.addEventListener('touchend', (e) => {
+        if (e.changedTouches && e.changedTouches[0]) {
+          const deltaY = touchStartY - e.changedTouches[0].clientY;
+          if (deltaY > 45) { // Swiped up!
+            openStoryViewersSheet(story);
+          }
+        }
+      }, { passive: true });
+    }
+
     // Highlight button (when viewing own active story)
     const hlBtn = document.getElementById('sv-btn-highlight');
     if (hlBtn) {
