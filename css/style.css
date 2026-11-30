@@ -15948,7 +15948,7 @@ body.keyboard-visible .composer {
 
 .icp-dropzone {
   width: 100% !important;
-  aspect-ratio: 1 / 1 !important;
+  aspect-ratio: 1 / 1;
   border-radius: 18px !important;
   border: 2px dashed rgba(255, 255, 255, 0.25) !important;
   background: #09090b !important;
