@@ -256,13 +256,16 @@
   }
 
   // Sync posts for target user from Supabase or server posts API
-  async function _syncUserPosts(userId) {
-    if (!userId) return;
+  async function _syncUserPosts(userId, username) {
+    if (!userId && !username) return;
+    const cleanId = (userId || '').replace(/^c_/, '').trim();
+    const cleanUname = (username || '').replace(/^@/, '').trim();
     try {
       let remotePosts = [];
       // 1. Fetch from server posts API
       try {
-        const resp = await fetch('/api/posts?userId=' + encodeURIComponent(userId));
+        const qs = `userId=${encodeURIComponent(cleanId)}&username=${encodeURIComponent(cleanUname)}`;
+        const resp = await fetch('/api/posts?' + qs);
         if (resp.ok) {
           const data = await resp.json();
           if (data && data.success && Array.isArray(data.posts)) {
@@ -274,7 +277,7 @@
       // 2. Also fetch from Supabase if available
       if (window.BuddySupabase && typeof window.BuddySupabase.getUserPosts === 'function') {
         try {
-          const sbPosts = await window.BuddySupabase.getUserPosts(userId);
+          const sbPosts = await window.BuddySupabase.getUserPosts(cleanId || cleanUname);
           if (Array.isArray(sbPosts)) {
             remotePosts = remotePosts.concat(sbPosts);
           }
@@ -291,12 +294,24 @@
             allPosts.unshift(rp);
             updated = true;
           } else {
-            allPosts[existingIdx] = { ...allPosts[existingIdx], ...rp };
+            const prev = allPosts[existingIdx];
+            if ((prev.likes_count || 0) !== (rp.likes_count || 0) ||
+                (prev.comments || []).length !== (rp.comments || []).length ||
+                prev.caption !== rp.caption) {
+              updated = true;
+            }
+            allPosts[existingIdx] = { ...prev, ...rp };
           }
         });
         if (updated) {
-          localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
-          if (currentViewedUserData && (currentViewedUserData.id === userId || currentViewedUserId === userId)) {
+          try {
+            localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(allPosts));
+          } catch (e) { }
+          if (currentViewedUserData && (
+            currentViewedUserData.id === userId ||
+            currentViewedUserId === userId ||
+            (cleanUname && (currentViewedUserData.username || '').replace(/^@/, '').toLowerCase() === cleanUname.toLowerCase())
+          )) {
             _renderProfileView(currentViewedUserData);
           }
         }
