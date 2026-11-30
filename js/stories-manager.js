@@ -892,6 +892,173 @@ const StoriesManager = (() => {
     return storyObj;
   }
 
+  // ── Highlight Management Actions ──
+  function openHighlightViewer(highlight) {
+    if (!highlight) return;
+    let stories = highlight.stories || [];
+    if (!stories || stories.length === 0) {
+      stories = [{
+        id: 'hl_slide_' + highlight.id,
+        user_id: highlight.user_id || 'user',
+        user_name: highlight.user_name || 'BUDDY',
+        type: highlight.cover && (highlight.cover.startsWith('http') || highlight.cover.startsWith('data:')) ? 'photo' : 'text',
+        media_url: highlight.cover || '',
+        text_content: `✨ ${highlight.title} ✨\n\nMemories saved in Highlights.`,
+        bg_gradient: 'linear-gradient(135deg, #f58529, #dd2a7b, #8134af)',
+        created_at: highlight.created_at || new Date().toISOString()
+      }];
+    }
+
+    state.isHighlightViewer = true;
+    state.activeHighlight = highlight;
+    state.activeUserStories = stories;
+    state.currentStoryIndex = 0;
+
+    const modal = document.getElementById('story-viewer-modal-overlay');
+    if (modal) {
+      modal.classList.remove('hidden');
+      modal.style.display = 'flex';
+      _renderCurrentStorySlide();
+    }
+  }
+
+  let _storyForHighlight = null;
+  function openAddToHighlightSheet(story) {
+    _storyForHighlight = story || state.activeUserStories[state.currentStoryIndex];
+    if (!_storyForHighlight) return;
+    state.isPaused = true;
+    const v = document.getElementById('sv-video-el');
+    if (v) v.pause();
+
+    const overlay = document.getElementById('insta-add-highlight-overlay');
+    const body = document.getElementById('insta-add-hl-body');
+    if (!overlay || !body) return;
+
+    const me = _getCurrentUser();
+    const highlights = (window.ProfileManager && typeof window.ProfileManager.getUserHighlights === 'function')
+      ? window.ProfileManager.getUserHighlights(me.id)
+      : JSON.parse(localStorage.getItem('buddy_highlights_' + me.id) || '[]');
+
+    body.innerHTML = `
+      <div class="ia-hl-rail">
+        <div class="ia-hl-item" id="ia-btn-new-hl" title="Create New Highlight">
+          <div class="ia-hl-circle new">+</div>
+          <span class="ia-hl-label">New</span>
+        </div>
+        ${highlights.map(h => `
+          <div class="ia-hl-item" onclick="StoriesManager.addCurrentStoryToExistingHighlight('${h.id}')" title="Add to ${h.title}">
+            <div class="ia-hl-circle">
+              ${h.cover ? (h.cover.startsWith('http') || h.cover.startsWith('data:') ? `<img src="${h.cover}" alt="${h.title}" />` : `<span>${h.cover}</span>`) : '✨'}
+            </div>
+            <span class="ia-hl-label">${_escapeHtml(h.title)}</span>
+          </div>
+        `).join('')}
+      </div>
+      <div id="ia-new-hl-form-container" class="hidden">
+        <form class="ia-new-form" onsubmit="event.preventDefault(); StoriesManager.submitNewHighlightFromStory();">
+          <input type="text" id="ia-new-hl-title" placeholder="Highlight Name (e.g. Vibes)" maxlength="20" autocomplete="off" />
+          <button type="submit" class="ia-btn-add">Add</button>
+        </form>
+      </div>
+    `;
+
+    document.getElementById('ia-btn-new-hl')?.addEventListener('click', () => {
+      const form = document.getElementById('ia-new-hl-form-container');
+      if (form) {
+        form.classList.remove('hidden');
+        document.getElementById('ia-new-hl-title')?.focus();
+      }
+    });
+
+    overlay.classList.remove('hidden');
+    overlay.style.display = 'flex';
+  }
+
+  function closeAddToHighlightSheet() {
+    const overlay = document.getElementById('insta-add-highlight-overlay');
+    if (overlay) {
+      overlay.classList.add('hidden');
+      overlay.style.display = 'none';
+    }
+    _storyForHighlight = null;
+    state.isPaused = false;
+    const v = document.getElementById('sv-video-el');
+    if (v) v.play().catch(() => {});
+  }
+
+  function addCurrentStoryToExistingHighlight(hlId) {
+    if (!_storyForHighlight) return;
+    if (window.ProfileManager && typeof window.ProfileManager.addStoryToHighlight === 'function') {
+      window.ProfileManager.addStoryToHighlight(hlId, _storyForHighlight);
+    }
+    closeAddToHighlightSheet();
+    if (typeof window.showToast === 'function') window.showToast('💖 Added to Highlight!');
+  }
+
+  function submitNewHighlightFromStory() {
+    if (!_storyForHighlight) return;
+    const input = document.getElementById('ia-new-hl-title');
+    const title = input ? input.value.trim() : '';
+    if (!title) return;
+
+    if (window.ProfileManager && typeof window.ProfileManager.createHighlightWithStory === 'function') {
+      window.ProfileManager.createHighlightWithStory(title, _storyForHighlight);
+    }
+    closeAddToHighlightSheet();
+    if (typeof window.showToast === 'function') window.showToast(`✨ Highlight "${title}" created!`);
+  }
+
+  function openHighlightOptionsSheet() {
+    state.isPaused = true;
+    const v = document.getElementById('sv-video-el');
+    if (v) v.pause();
+
+    const overlay = document.getElementById('insta-highlight-options-overlay');
+    const titleEl = document.getElementById('iho-highlight-title');
+    if (titleEl && state.activeHighlight) {
+      titleEl.textContent = `"${state.activeHighlight.title}" Options`;
+    }
+    const delBtn = document.getElementById('iho-btn-delete-hl');
+    if (delBtn) {
+      delBtn.onclick = () => {
+        if (!confirm(`Delete highlight "${state.activeHighlight?.title}"?`)) return;
+        if (window.ProfileManager && typeof window.ProfileManager.deleteHighlight === 'function') {
+          window.ProfileManager.deleteHighlight(state.activeHighlight.id);
+        }
+        closeHighlightOptionsSheet();
+        closeStoryViewer();
+        if (typeof window.showToast === 'function') window.showToast('🗑️ Highlight deleted');
+      };
+    }
+    const remBtn = document.getElementById('iho-btn-remove-slide');
+    if (remBtn) {
+      remBtn.onclick = () => {
+        const currentStory = state.activeUserStories[state.currentStoryIndex];
+        if (window.ProfileManager && typeof window.ProfileManager.removeStoryFromHighlight === 'function' && currentStory) {
+          window.ProfileManager.removeStoryFromHighlight(state.activeHighlight.id, currentStory.id);
+        }
+        closeHighlightOptionsSheet();
+        closeStoryViewer();
+        if (typeof window.showToast === 'function') window.showToast('Removed from Highlight');
+      };
+    }
+    if (overlay) {
+      overlay.classList.remove('hidden');
+      overlay.style.display = 'flex';
+    }
+  }
+
+  function closeHighlightOptionsSheet() {
+    const overlay = document.getElementById('insta-highlight-options-overlay');
+    if (overlay) {
+      overlay.classList.add('hidden');
+      overlay.style.display = 'none';
+    }
+    state.isPaused = false;
+    const v = document.getElementById('sv-video-el');
+    if (v) v.play().catch(() => {});
+  }
+
   return {
     init,
     renderRail,
@@ -899,7 +1066,15 @@ const StoriesManager = (() => {
     closeAddStoryModal,
     addStoryWithMedia,
     openStoryViewer,
-    closeStoryViewer
+    closeStoryViewer,
+    openHighlightViewer,
+    getStoryArchive,
+    openAddToHighlightSheet,
+    closeAddToHighlightSheet,
+    addCurrentStoryToExistingHighlight,
+    submitNewHighlightFromStory,
+    openHighlightOptionsSheet,
+    closeHighlightOptionsSheet
   };
 })();
 
