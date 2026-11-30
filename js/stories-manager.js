@@ -686,6 +686,18 @@ const StoriesManager = (() => {
     const closeBtn = document.getElementById('sv-btn-close-viewer');
     if (closeBtn) closeBtn.onclick = () => closeStoryViewer();
 
+    // Highlight button (when viewing own active story)
+    const hlBtn = document.getElementById('sv-btn-highlight');
+    if (hlBtn) {
+      hlBtn.onclick = () => openAddToHighlightSheet(story);
+    }
+
+    // Highlight Options button (when viewing own highlight)
+    const hlOptBtn = document.getElementById('sv-btn-hl-options');
+    if (hlOptBtn) {
+      hlOptBtn.onclick = () => openHighlightOptionsSheet();
+    }
+
     // Delete own story
     const deleteBtn = document.getElementById('sv-btn-delete-story');
     if (deleteBtn) {
