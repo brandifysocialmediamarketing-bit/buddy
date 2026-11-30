@@ -809,9 +809,14 @@
     } else if (activeTab === 'saved') {
       const me = _getCurrentUser();
       let savedIds = [];
+      let savedData = [];
       try { savedIds = JSON.parse(localStorage.getItem('buddy_saved_posts_' + me.id) || '[]'); } catch (e) { }
+      try { savedData = JSON.parse(localStorage.getItem('buddy_saved_posts_data_' + me.id) || '[]'); } catch (e) { }
       const allPosts = JSON.parse(localStorage.getItem(STORAGE_KEY_POSTS) || '[]');
-      const savedPosts = allPosts.filter(p => p && savedIds.includes(p.id));
+      const byId = new Map();
+      allPosts.forEach(p => { if (p && p.id) byId.set(p.id, p); });
+      savedData.forEach(p => { if (p && p.id && !byId.has(p.id)) byId.set(p.id, p); });
+      const savedPosts = savedIds.map(id => byId.get(id)).filter(Boolean);
 
       if (savedPosts.length === 0) {
         grid.innerHTML = `
