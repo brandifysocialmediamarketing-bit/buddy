@@ -519,15 +519,15 @@
             </button>
           ` : `
             ${isFollowingTarget ? `
-              <button type="button" class="iph-btn-primary following" id="iph-btn-follow" onclick="ProfileManager.openUnfollowSheet('${user.username || user.id}')">
+              <button type="button" class="iph-btn-primary following" id="iph-btn-follow" onclick="ProfileManager.openUnfollowSheet('${_escapeHtml(user.id || user.username)}')">
                 Following ▾
               </button>
             ` : (isRequested ? `
-              <button type="button" class="iph-btn-primary requested" id="iph-btn-follow" onclick="ProfileManager.cancelFollowRequest('${user.username || user.id}')">
+              <button type="button" class="iph-btn-primary requested" id="iph-btn-follow" onclick="ProfileManager.cancelFollowRequest('${_escapeHtml(user.id || user.username)}')">
                 Requested
               </button>
             ` : `
-              <button type="button" class="iph-btn-primary" id="iph-btn-follow" onclick="ProfileManager.toggleFollow('${user.username || user.id}')">
+              <button type="button" class="iph-btn-primary" id="iph-btn-follow" onclick="ProfileManager.toggleFollow('${_escapeHtml(user.id || user.username)}')">
                 ${_isFollowing(user, me) ? 'Follow Back' : 'Follow'}
               </button>
             `)}
