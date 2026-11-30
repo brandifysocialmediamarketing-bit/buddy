@@ -519,24 +519,24 @@ const ChatManager = (() => {
               if (clearedTs && msgTs <= clearedTs) return;
 
               // Check if pending local message matches or seen status updated
-              if (m.sender_id === currentUser.id) {
+              if (_isSenderMe(m.sender_id)) {
                 const pending = conv.messages.find(existing => existing.from === 'me' && existing.id.startsWith('m_') && existing.body === (m.body || '') && existing.type === (m.type || 'text'));
                 if (pending) {
                   pending.id = m.id;
-                  pending.seen = m.seen;
+                  pending.seen = (m.seen === true);
                   hasNew = true;
                   return;
                 }
                 const existingSent = conv.messages.find(existing => existing.id === m.id);
-                if (existingSent && existingSent.seen !== m.seen) {
-                  existingSent.seen = m.seen;
+                if (existingSent && existingSent.seen !== (m.seen === true)) {
+                  existingSent.seen = (m.seen === true);
                   hasNew = true;
                 }
               }
 
               if (!conv.messages.some(existing => existing.id === m.id)) {
                 const parsed = _parseMessageBody(m.body);
-                const isMe = m.sender_id === currentUser.id;
+                const isMe = _isSenderMe(m.sender_id);
                 conv.messages.push({
                   id: m.id,
                   from: isMe ? 'me' : 'them',
