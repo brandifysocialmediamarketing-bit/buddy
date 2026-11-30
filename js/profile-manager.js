@@ -419,7 +419,7 @@
     _renderProfileView(targetUser);
 
     // Sync posts for this profile
-    _syncUserPosts(targetUser.id);
+    _syncUserPosts(targetUser.id, targetUser.username);
   }
 
   // ── Close Profile ──
