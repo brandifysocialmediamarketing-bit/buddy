@@ -852,10 +852,9 @@
     if (btnEl) {
       btnEl.className = 'isl-btn-action isl-btn-following';
       btnEl.textContent = 'Following';
-      const encoded = encodeURIComponent(JSON.stringify(targetClean));
       btnEl.onclick = (e) => {
         e.stopPropagation();
-        openUnfollowSheet(decodeURIComponent(encoded), btnEl);
+        openUnfollowSheet(targetClean, btnEl);
       };
     }
 
