@@ -1175,6 +1175,8 @@ function handleRequest(req, res) {
         bio: payload.bio || 'Verified Member ✨',
         status: 'Active now',
         is_verified: payload.is_verified || false,
+        is_private: payload.is_private === true || payload.is_private === 'true' || (existingIdx >= 0 && allUsers[existingIdx].is_private === true) || false,
+        thought_note: payload.thought_note || (existingIdx >= 0 ? allUsers[existingIdx].thought_note : '') || '',
         created_at: payload.created_at || new Date().toISOString()
       };
 
