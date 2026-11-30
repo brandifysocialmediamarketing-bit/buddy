@@ -542,6 +542,8 @@ const StoriesManager = (() => {
 
   function closeStoryViewer() {
     _clearStoryTimers();
+    state.isHighlightViewer = false;
+    state.activeHighlight = null;
     const modal = document.getElementById('story-viewer-modal-overlay');
     if (modal) {
       modal.classList.add('hidden');
