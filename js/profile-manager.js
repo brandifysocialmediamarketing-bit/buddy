@@ -1549,11 +1549,12 @@
           <div class="icp-author-name">@${_escapeHtml(me.username || me.name)}</div>
         </div>
 
-        <!-- Aspect Ratio / Fraction Selector -->
+        <!-- Aspect Ratio / Fraction Selector (Instagram Post & Reel Sizes) -->
         <div class="icp-ratio-bar">
-          <button type="button" class="icp-ratio-btn active" onclick="ProfileManager.setPostAspectRatio('1 / 1', this)">1:1 Square</button>
-          <button type="button" class="icp-ratio-btn" onclick="ProfileManager.setPostAspectRatio('4 / 5', this)">4:5 Portrait</button>
-          <button type="button" class="icp-ratio-btn" onclick="ProfileManager.setPostAspectRatio('16 / 9', this)">16:9 Wide</button>
+          <button type="button" class="icp-ratio-btn active" onclick="ProfileManager.setPostAspectRatio('1 / 1', this)" title="1080 × 1080 px">1:1 Square</button>
+          <button type="button" class="icp-ratio-btn" onclick="ProfileManager.setPostAspectRatio('4 / 5', this)" title="1080 × 1350 px">4:5 Portrait</button>
+          <button type="button" class="icp-ratio-btn" onclick="ProfileManager.setPostAspectRatio('16 / 9', this)" title="1080 × 608 px">16:9 Landscape</button>
+          <button type="button" class="icp-ratio-btn" onclick="ProfileManager.setPostAspectRatio('9 / 16', this)" title="1080 × 1920 px Reel">9:16 Reel</button>
           <button type="button" class="icp-ratio-btn" onclick="ProfileManager.setPostAspectRatio('auto', this)">Original</button>
         </div>
 
