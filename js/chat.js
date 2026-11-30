@@ -3298,7 +3298,7 @@ const ChatManager = (() => {
             type: 'text',
             body: initialText,
             time: _now(),
-            seen: true,
+            seen: false,
             reactions: ['✨']
           });
         }
