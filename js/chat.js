@@ -17,7 +17,8 @@ const ChatManager = (() => {
     'buddy_ananya', 'buddy_rohan', 'buddy_dev', 'buddy_simran',
     'dev-kapoor', 'ananya-sharma', 'rohan-meera', 'aarav-patel', 'simran-kaur',
     'buddy_karan', 'c_dev-kapoor', 'c_ananya-sharma', 'c_rohan-meera', 'c_aarav-patel',
-    'act_req_dev', 'act_reel_ananya', 'act_story_rohan', 'act_like_priya'
+    'act_req_dev', 'act_reel_ananya', 'act_story_rohan', 'act_like_priya',
+    'usr_kevaldesai', 'usr_keyur', 'usr_brandify'
   ]);
   const FAKE_BUDDY_NAMES = new Set(['Dev Kapoor', 'Ananya Sharma', 'Rohan & Meera', 'Aarav Patel', 'Simran Kaur', 'Priya Sharma']);
 
