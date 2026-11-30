@@ -1574,6 +1574,7 @@
                 id: me.id,
                 name: me.name,
                 username: me.username,
+                category: me.category || '',
                 bio: me.bio,
                 avatar: me.avatar,
                 avatar_color: me.avatar_color,
