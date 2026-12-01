@@ -397,6 +397,33 @@ create policy "Allow delete user_follows" on public.user_follows for delete usin
 -- Enable Realtime for user_follows
 alter publication supabase_realtime add table public.user_follows;
 
+-- ========================================================
+-- 14. USER POSTS & REELS (Cross-Device Instagram Feed Sync)
+-- ========================================================
+create table if not exists public.user_posts (
+  id text primary key,
+  user_key text not null,
+  post_data jsonb not null,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+create index if not exists idx_user_posts_user_key on public.user_posts(user_key);
+create index if not exists idx_user_posts_created_at on public.user_posts(created_at desc);
+
+alter table public.user_posts enable row level security;
+
+drop policy if exists "Allow read user_posts" on public.user_posts;
+create policy "Allow read user_posts" on public.user_posts for select using (true);
+
+drop policy if exists "Allow insert user_posts" on public.user_posts;
+create policy "Allow insert user_posts" on public.user_posts for insert with check (true);
+
+drop policy if exists "Allow update user_posts" on public.user_posts;
+create policy "Allow update user_posts" on public.user_posts for update using (true);
+
+drop policy if exists "Allow delete user_posts" on public.user_posts;
+create policy "Allow delete user_posts" on public.user_posts for delete using (true);
+
 
 
 
