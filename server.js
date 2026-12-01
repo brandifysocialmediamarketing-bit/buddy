@@ -1424,6 +1424,49 @@ function handleRequest(req, res) {
         }
 
         saveSocialGraph(graph);
+
+        // Sync follow/unfollow to Supabase `user_follows` table for real-time cross-device persistence
+        (async () => {
+          try {
+            if (action === 'follow') {
+              await fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_follows?on_conflict=follower_key,target_key`, {
+                method: 'POST',
+                headers: {
+                  'apikey': SUPABASE_CONFIG.anonKey,
+                  'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
+                  'Content-Type': 'application/json',
+                  'Prefer': 'resolution=merge-duplicates,return=minimal'
+                },
+                body: JSON.stringify({
+                  follower_key: fKey,
+                  target_key: tKey,
+                  follower_data: payload.followerUser || { id: fKey, username: fKey },
+                  target_data: payload.targetUser || { id: tKey, username: tKey }
+                }),
+                signal: AbortSignal.timeout(4000)
+              });
+            } else if (action === 'unfollow') {
+              await fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_follows?follower_key=eq.${encodeURIComponent(fKey)}&target_key=eq.${encodeURIComponent(tKey)}`, {
+                method: 'DELETE',
+                headers: {
+                  'apikey': SUPABASE_CONFIG.anonKey,
+                  'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+                },
+                signal: AbortSignal.timeout(4000)
+              });
+            } else if (action === 'remove_follower') {
+              await fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_follows?follower_key=eq.${encodeURIComponent(tKey)}&target_key=eq.${encodeURIComponent(fKey)}`, {
+                method: 'DELETE',
+                headers: {
+                  'apikey': SUPABASE_CONFIG.anonKey,
+                  'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+                },
+                signal: AbortSignal.timeout(4000)
+              });
+            }
+          } catch (sbFollowErr) { }
+        })();
+
         res.writeHead(200, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({
           success: true,
