@@ -1048,6 +1048,16 @@
       });
     } catch (e) { }
 
+    if (window.BuddySupabase && typeof window.BuddySupabase.broadcastFollowEvent === 'function') {
+      window.BuddySupabase.broadcastFollowEvent({
+        action: 'follow',
+        followerKey: meKey,
+        targetKey: targetKey,
+        followerUser: meClean,
+        targetUser: targetClean
+      });
+    }
+
     // Notify target in Activity Manager
     if (window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
       window.ActivityManager.addActivity({
