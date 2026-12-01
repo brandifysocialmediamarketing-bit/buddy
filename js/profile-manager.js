@@ -1040,9 +1040,17 @@
       } catch (e) {}
     }
 
-    // Instantly update UI DOM counters
+    // Instantly update UI DOM counters & profile follow button immediately (0ms optimistic update)
     _updateDomSocialStats(meKey);
     _updateDomSocialStats(targetKey);
+    if (currentViewedUserData && _normalizeUserKey(currentViewedUserData) === targetKey) {
+      const hdrBtn = document.getElementById('iph-btn-follow');
+      if (hdrBtn) {
+        hdrBtn.className = 'iph-btn-primary following';
+        hdrBtn.textContent = 'Following ▾';
+        hdrBtn.onclick = () => openUnfollowSheet(targetClean);
+      }
+    }
 
     if (btnEl) {
       btnEl.className = 'isl-btn-action isl-btn-following';
