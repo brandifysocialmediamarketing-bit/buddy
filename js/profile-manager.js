@@ -259,8 +259,9 @@
     try {
       const res = await fetch('/api/users/social?user=' + encodeURIComponent(normKey));
       const data = await res.json();
-      // Ignore stale GET responses if a local follow/unfollow happened after this fetch started
-      if ((_lastSocialMutationAt[normKey] || 0) > syncStartedAt || (_lastSocialMutationAt[userKey] || 0) > syncStartedAt) {
+      // Ignore stale GET responses or anything within 5s of a local follow/unfollow mutation
+      const lastMut = Math.max(_lastSocialMutationAt[normKey] || 0, _lastSocialMutationAt[userKey] || 0);
+      if (lastMut > syncStartedAt || (Date.now() - lastMut < 5000)) {
         return;
       }
       if (data && data.success) {
@@ -268,6 +269,14 @@
         const canonicalKey = data.userKey || normKey;
         let serverFollowers = Array.isArray(data.followers) ? data.followers.slice() : [];
         let serverFollowing = Array.isArray(data.following) ? data.following.slice() : [];
+
+        // If Supabase user_follows is NOT active yet (e.g. Vercel ephemeral /tmp), don't wipe non-empty local lists with []
+        if (!data.supabaseSynced) {
+          const existingF = graph.followers[canonicalKey] || graph.followers[normKey] || [];
+          const existingG = graph.following[canonicalKey] || graph.following[normKey] || [];
+          if (serverFollowers.length === 0 && existingF.length > 0) serverFollowers = existingF.slice();
+          if (serverFollowing.length === 0 && existingG.length > 0) serverFollowing = existingG.slice();
+        }
 
         // If me follows this user locally, auto-heal server & preserve me in followers
         const me = _getCurrentUser();
