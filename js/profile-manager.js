@@ -1173,6 +1173,16 @@
             });
           } catch (e) { }
 
+          if (window.BuddySupabase && typeof window.BuddySupabase.broadcastFollowEvent === 'function') {
+            window.BuddySupabase.broadcastFollowEvent({
+              action: 'unfollow',
+              followerKey: meKey,
+              targetKey: targetKey,
+              followerUser: me,
+              targetUser: targetUser
+            });
+          }
+
           // 5. Update profile view
           if (currentViewedUserData) {
             _renderProfileView(currentViewedUserData);
