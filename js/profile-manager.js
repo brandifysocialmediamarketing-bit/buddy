@@ -156,10 +156,30 @@
     const idKey = (typeof user === 'object' && user.id) ? String(user.id).toLowerCase().trim() : '';
     const unameKey = (typeof user === 'object' && user.username) ? String(user.username).replace(/^@/, '').toLowerCase().trim() : '';
 
-    const list = _pickBestSocialList(graph.followers || {}, [key, unameKey, idKey]);
-    if (list.length > 0) return list;
-    if (typeof user === 'object' && Array.isArray(user.followers)) return user.followers;
-    return [];
+    let list = _pickBestSocialList(graph.followers || {}, [key, unameKey, idKey]).slice();
+    if (list.length === 0 && typeof user === 'object' && Array.isArray(user.followers)) {
+      list = user.followers.slice();
+    }
+
+    // Ensure bidirectional consistency: if current user follows this target, target's followers must include me
+    const me = _getCurrentUser();
+    const meKey = _normalizeUserKey(me);
+    if (me && meKey && key && meKey !== key) {
+      const myFollowing = _pickBestSocialList(graph.following || {}, [meKey, (me.id || '').toLowerCase().trim()]);
+      const iFollowTarget = myFollowing.some(u => _isUserMatch(u, user)) ||
+        (Array.isArray(me.following) && me.following.some(u => _isUserMatch(u, user)));
+      if (iFollowTarget && !list.some(u => _isUserMatch(u, me))) {
+        list.unshift({
+          id: me.id,
+          name: me.name || meKey,
+          username: (me.username || meKey).replace(/^@/, ''),
+          avatar: me.avatar || '',
+          avatar_color: me.avatar_color || '#F43F5E',
+          is_verified: !!me.is_verified
+        });
+      }
+    }
+    return list;
   }
 
   function _getFollowing(user) {
