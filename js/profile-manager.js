@@ -3015,11 +3015,70 @@
       }
     } catch (e) {}
   }
+  function _bindRealtimeFollowSync() {
+    const attach = () => {
+      if (!window.BuddySupabase || typeof window.BuddySupabase.subscribeToFollowEvents !== 'function') {
+        return false;
+      }
+      window.BuddySupabase.subscribeToFollowEvents((ev) => {
+        if (!ev || !ev.action) return;
+        const fKey = _normalizeUserKey(ev.followerKey || ev.followerUser);
+        const tKey = _normalizeUserKey(ev.targetKey || ev.targetUser);
+        if (!fKey || !tKey) return;
+
+        const graph = _getSocialGraph();
+        graph.following[fKey] = graph.following[fKey] || [];
+        graph.followers[tKey] = graph.followers[tKey] || [];
+
+        if (ev.action === 'follow') {
+          const fClean = ev.followerUser || { id: fKey, username: fKey, name: fKey };
+          const tClean = ev.targetUser || { id: tKey, username: tKey, name: tKey };
+          if (!graph.following[fKey].some(u => _normalizeUserKey(u) === tKey)) {
+            graph.following[fKey].unshift(tClean);
+          }
+          if (!graph.followers[tKey].some(u => _normalizeUserKey(u) === fKey)) {
+            graph.followers[tKey].unshift(fClean);
+          }
+        } else if (ev.action === 'unfollow') {
+          graph.following[fKey] = graph.following[fKey].filter(u => _normalizeUserKey(u) !== tKey);
+          graph.followers[tKey] = graph.followers[tKey].filter(u => _normalizeUserKey(u) !== fKey);
+        } else if (ev.action === 'remove_follower') {
+          graph.followers[fKey] = (graph.followers[fKey] || []).filter(u => _normalizeUserKey(u) !== tKey);
+          graph.following[tKey] = (graph.following[tKey] || []).filter(u => _normalizeUserKey(u) !== fKey);
+        }
+
+        _saveSocialGraph(graph);
+        _updateDomSocialStats(fKey);
+        _updateDomSocialStats(tKey);
+
+        const profOverlay = document.getElementById('insta-profile-overlay');
+        if (profOverlay && !profOverlay.classList.contains('hidden') && currentViewedUserData) {
+          const viewedKey = _normalizeUserKey(currentViewedUserData);
+          if (viewedKey === fKey || viewedKey === tKey) {
+            _renderProfileView(currentViewedUserData);
+          }
+        }
+        if (currentSocialModalUserKey && (currentSocialModalUserKey === fKey || currentSocialModalUserKey === tKey)) {
+          _renderSocialListRowsOnly();
+        }
+      });
+      return true;
+    };
+
+    if (!attach()) {
+      setTimeout(() => { if (!attach()) setTimeout(attach, 2500); }, 1000);
+    }
+  }
+
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', _bindLegacyInterceptor);
+      document.addEventListener('DOMContentLoaded', () => {
+        _bindLegacyInterceptor();
+        _bindRealtimeFollowSync();
+      });
     } else {
       _bindLegacyInterceptor();
+      _bindRealtimeFollowSync();
     }
   }
 
