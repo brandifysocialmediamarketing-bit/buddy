@@ -364,6 +364,39 @@ create policy "Allow delete buddy backups"
   on public.buddy_system_backups for delete
   using (true);
 
+-- ========================================================
+-- 13. REAL-TIME FOLLOW / UNFOLLOW SOCIAL GRAPH (Instagram Style)
+-- ========================================================
+create table if not exists public.user_follows (
+  id uuid default gen_random_uuid() primary key,
+  follower_key text not null,
+  target_key text not null,
+  follower_data jsonb default '{}'::jsonb,
+  target_data jsonb default '{}'::jsonb,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  unique(follower_key, target_key)
+);
+
+create index if not exists idx_user_follows_follower on public.user_follows(follower_key);
+create index if not exists idx_user_follows_target on public.user_follows(target_key);
+
+alter table public.user_follows enable row level security;
+
+drop policy if exists "Allow read user_follows" on public.user_follows;
+create policy "Allow read user_follows" on public.user_follows for select using (true);
+
+drop policy if exists "Allow insert user_follows" on public.user_follows;
+create policy "Allow insert user_follows" on public.user_follows for insert with check (true);
+
+drop policy if exists "Allow update user_follows" on public.user_follows;
+create policy "Allow update user_follows" on public.user_follows for update using (true);
+
+drop policy if exists "Allow delete user_follows" on public.user_follows;
+create policy "Allow delete user_follows" on public.user_follows for delete using (true);
+
+-- Enable Realtime for user_follows
+alter publication supabase_realtime add table public.user_follows;
+
 
 
 
