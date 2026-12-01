@@ -1260,6 +1260,16 @@
               action: 'remove_follower'
             })
           }).catch(() => { });
+
+          if (window.BuddySupabase && typeof window.BuddySupabase.broadcastFollowEvent === 'function') {
+            window.BuddySupabase.broadcastFollowEvent({
+              action: 'remove_follower',
+              followerKey: meKey,
+              targetKey: fKey,
+              followerUser: { id: meKey, username: meKey },
+              targetUser: { id: fKey, username: fKey }
+            });
+          }
           _updateDomSocialStats(meKey);
           _updateDomSocialStats(fKey);
 
