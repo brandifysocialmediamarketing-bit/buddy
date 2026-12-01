@@ -17536,12 +17536,19 @@ body.keyboard-visible .composer {
 #insta-social-list-overlay {
   z-index: 100070 !important;
 }
-#insta-edit-profile-overlay {
-  z-index: 100075 !important;
+#insta-edit-profile-overlay,
+#insta-create-post-overlay,
+#insta-archive-overlay,
+#forward-overlay,
+#add-story-modal-overlay {
+  z-index: 100080 !important;
 }
 #insta-post-detail-overlay {
   z-index: 100085 !important;
 }
+#insta-avatar-action-overlay,
+#insta-note-composer-overlay,
+#insta-note-options-overlay,
 #insta-unfollow-overlay,
 #insta-remove-follower-overlay {
   z-index: 100099 !important;
@@ -17553,6 +17560,15 @@ body.keyboard-visible .composer {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
+}
+#insta-avatar-action-overlay.hidden,
+#insta-note-composer-overlay.hidden,
+#insta-note-options-overlay.hidden,
+#insta-unfollow-overlay.hidden,
+#insta-remove-follower-overlay.hidden {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 #insta-add-highlight-overlay.hidden,
