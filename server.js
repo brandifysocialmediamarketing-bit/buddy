@@ -1634,6 +1634,27 @@ function handleRequest(req, res) {
             }
           });
           savePosts(allPosts);
+          // Sync post to Supabase `user_posts` for cross-device visibility
+          (async () => {
+            try {
+              const pUserKey = getCleanUserKey(payload.user_username || payload.user_id || '');
+              await fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_posts?on_conflict=id`, {
+                method: 'POST',
+                headers: {
+                  'apikey': SUPABASE_CONFIG.anonKey,
+                  'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
+                  'Content-Type': 'application/json',
+                  'Prefer': 'resolution=merge-duplicates,return=minimal'
+                },
+                body: JSON.stringify({
+                  id: String(payload.id),
+                  user_key: pUserKey,
+                  post_data: payload
+                }),
+                signal: AbortSignal.timeout(5000)
+              });
+            } catch (e) { }
+          })();
           res.writeHead(200, { 'Content-Type': 'application/json' });
           return res.end(JSON.stringify({ success: true, count: allPosts.length }));
         } else if (payload.id) {
@@ -1644,6 +1665,27 @@ function handleRequest(req, res) {
             allPosts.unshift(payload);
           }
           savePosts(allPosts);
+          // Sync post to Supabase `user_posts` for cross-device visibility
+          (async () => {
+            try {
+              const pUserKey = getCleanUserKey(payload.user_username || payload.user_id || '');
+              await fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_posts?on_conflict=id`, {
+                method: 'POST',
+                headers: {
+                  'apikey': SUPABASE_CONFIG.anonKey,
+                  'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
+                  'Content-Type': 'application/json',
+                  'Prefer': 'resolution=merge-duplicates,return=minimal'
+                },
+                body: JSON.stringify({
+                  id: String(payload.id),
+                  user_key: pUserKey,
+                  post_data: payload
+                }),
+                signal: AbortSignal.timeout(5000)
+              });
+            } catch (e) { }
+          })();
           res.writeHead(200, { 'Content-Type': 'application/json' });
           return res.end(JSON.stringify({ success: true, post: payload }));
         } else {
