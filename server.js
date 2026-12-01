@@ -1503,13 +1503,54 @@ function handleRequest(req, res) {
       if (altG.length > following.length) following = altG;
     }
 
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({
-      success: true,
-      userKey: target,
-      followers: followers,
-      following: following
-    }));
+    // Also merge from Supabase `user_follows` if available
+    (async () => {
+      try {
+        if (target) {
+          const [fRes, gRes] = await Promise.all([
+            fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_follows?target_key=eq.${encodeURIComponent(target)}&select=follower_key,follower_data,created_at`, {
+              headers: { 'apikey': SUPABASE_CONFIG.anonKey, 'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}` },
+              signal: AbortSignal.timeout(3000)
+            }),
+            fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_follows?follower_key=eq.${encodeURIComponent(target)}&select=target_key,target_data,created_at`, {
+              headers: { 'apikey': SUPABASE_CONFIG.anonKey, 'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}` },
+              signal: AbortSignal.timeout(3000)
+            })
+          ]);
+          if (fRes.ok) {
+            const sbFollowers = await fRes.json();
+            if (Array.isArray(sbFollowers)) {
+              sbFollowers.forEach(row => {
+                const uObj = row.follower_data || { id: row.follower_key, username: row.follower_key };
+                if (!followers.some(x => getCleanUserKey(x) === row.follower_key)) {
+                  followers.push(uObj);
+                }
+              });
+            }
+          }
+          if (gRes.ok) {
+            const sbFollowing = await gRes.json();
+            if (Array.isArray(sbFollowing)) {
+              sbFollowing.forEach(row => {
+                const uObj = row.target_data || { id: row.target_key, username: row.target_key };
+                if (!following.some(x => getCleanUserKey(x) === row.target_key)) {
+                  following.push(uObj);
+                }
+              });
+            }
+          }
+        }
+      } catch (e) { }
+
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        success: true,
+        userKey: target,
+        followers: followers,
+        following: following
+      }));
+    })();
+    return;
   }
 
   // ── USER POSTS API (GET, POST, DELETE /api/posts) ──
