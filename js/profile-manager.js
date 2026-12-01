@@ -1068,11 +1068,22 @@
     if (window.showToast) window.showToast(`✅ Following @${targetClean.username}`);
 
     try {
-      await fetch('/api/users/follow', {
+      const fResp = await fetch('/api/users/follow', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ followerUser: meClean, targetUser: targetClean, action: 'follow' })
       });
+      if (fResp.ok) {
+        const fData = await fResp.json();
+        if (fData && fData.success) {
+          const latestGraph = _getSocialGraph();
+          if (Array.isArray(fData.targetFollowers)) latestGraph.followers[targetKey] = fData.targetFollowers;
+          if (Array.isArray(fData.followerFollowing)) latestGraph.following[meKey] = fData.followerFollowing;
+          _saveSocialGraph(latestGraph);
+          _updateDomSocialStats(meKey);
+          _updateDomSocialStats(targetKey);
+        }
+      }
     } catch (e) { }
 
     if (window.BuddySupabase && typeof window.BuddySupabase.broadcastFollowEvent === 'function') {
