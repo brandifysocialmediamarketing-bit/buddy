@@ -1013,6 +1013,8 @@
     }
 
     // Public follow logic
+    _lastSocialMutationAt[meKey] = Date.now();
+    _lastSocialMutationAt[targetKey] = Date.now();
     if (!graph.following[meKey].some(u => _isUserMatch(u, targetClean))) {
       graph.following[meKey].unshift(targetClean);
     }
