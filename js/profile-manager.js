@@ -229,20 +229,33 @@
     }
   }
 
+  const _lastSocialMutationAt = {};
+
   // Sync social graph with server in background
   async function _syncUserSocial(userKey) {
     if (!userKey) return;
+    const normKey = _normalizeUserKey(userKey);
+    const syncStartedAt = Date.now();
     try {
-      const res = await fetch('/api/users/social?user=' + encodeURIComponent(userKey));
+      const res = await fetch('/api/users/social?user=' + encodeURIComponent(normKey));
       const data = await res.json();
+      // Ignore stale GET responses if a local follow/unfollow happened after this fetch started
+      if ((_lastSocialMutationAt[normKey] || 0) > syncStartedAt || (_lastSocialMutationAt[userKey] || 0) > syncStartedAt) {
+        return;
+      }
       if (data && data.success) {
         const graph = _getSocialGraph();
-        graph.followers[userKey] = data.followers || [];
-        graph.following[userKey] = data.following || [];
+        const canonicalKey = data.userKey || normKey;
+        graph.followers[canonicalKey] = data.followers || [];
+        graph.following[canonicalKey] = data.following || [];
+        if (normKey !== canonicalKey) {
+          graph.followers[normKey] = data.followers || [];
+          graph.following[normKey] = data.following || [];
+        }
         _saveSocialGraph(graph);
 
         // Instantly update stats row in DOM if this profile is open
-        if (currentViewedUserData && _normalizeUserKey(currentViewedUserData) === userKey) {
+        if (currentViewedUserData && _normalizeUserKey(currentViewedUserData) === canonicalKey) {
           const statBoxes = document.querySelectorAll('.iph-stat-box');
           if (statBoxes && statBoxes.length >= 3) {
             const followersNum = statBoxes[1].querySelector('.iph-stat-num');
@@ -251,8 +264,8 @@
             if (followingNum) followingNum.textContent = (data.following || []).length;
           }
         }
-        _updateDomSocialStats(userKey);
-        if (currentSocialModalUserKey === userKey && typeof _renderSocialListRowsOnly === 'function') {
+        _updateDomSocialStats(canonicalKey);
+        if (currentSocialModalUserKey === canonicalKey && typeof _renderSocialListRowsOnly === 'function') {
           _renderSocialListRowsOnly();
         }
       }
