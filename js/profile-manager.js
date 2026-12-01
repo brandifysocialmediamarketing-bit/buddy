@@ -1161,6 +1161,8 @@
           const uname = (targetUser.username || targetUser.name || targetKey).replace(/^@/, '');
 
           // 1. Immediately update local social graph
+          _lastSocialMutationAt[meKey] = Date.now();
+          _lastSocialMutationAt[targetKey] = Date.now();
           const graph = _getSocialGraph();
           graph.following[meKey] = (graph.following[meKey] || []).filter(u => !_isUserMatch(u, targetUser));
           graph.followers[targetKey] = (graph.followers[targetKey] || []).filter(u => !_isUserMatch(u, me));
