@@ -17760,14 +17760,26 @@ body {
 /* Mobile (iPhone & Android Phones <= 768px) */
 @media (max-width: 768px) {
   .composer {
-    padding-bottom: max(8px, env(safe-area-inset-bottom, 8px)) !important;
-    padding-left: max(10px, env(safe-area-inset-left, 10px)) !important;
-    padding-right: max(10px, env(safe-area-inset-right, 10px)) !important;
+    padding: 5px 8px !important;
+    margin: 6px max(10px, env(safe-area-inset-right, 10px)) max(10px, env(safe-area-inset-bottom, 10px)) max(10px, env(safe-area-inset-left, 10px)) !important;
+    border-radius: 28px !important;
+  }
+
+  .composer-main {
+    min-height: 38px !important;
+    align-items: center !important;
+    gap: 4px !important;
+  }
+
+  .composer-input {
+    padding: 8px 6px !important;
+    line-height: 1.35 !important;
   }
 
   [data-keyboard="open"] .composer,
   body.keyboard-visible .composer {
-    padding-bottom: 6px !important;
+    padding: 5px 8px !important;
+    margin-bottom: 6px !important;
   }
 
   .sidebar-list {
