@@ -546,7 +546,7 @@
   }
 
   // ── Render complete Instagram profile view ──
-  function _renderProfileView(user) {
+  function _renderProfileView(user, skipRemoteSync = false) {
     if (!user) return;
     const me = _getCurrentUser();
     const cleanUserUname = (user.username || '').replace(/^@/, '').toLowerCase();
@@ -561,7 +561,9 @@
     const isRequested = _isFollowRequested(me.id, user.id);
 
     // Sync social graph in background
-    _syncUserSocial(cleanUserUname || user.id);
+    if (!skipRemoteSync) {
+      _syncUserSocial(cleanUserUname || user.id);
+    }
 
     // 1. Top Bar
     const usernameEl = document.getElementById('ipn-username');
