@@ -1706,6 +1706,19 @@ function handleRequest(req, res) {
       const initialLen = allPosts.length;
       allPosts = allPosts.filter(p => p && p.id !== postId);
       savePosts(allPosts);
+      // Delete from Supabase `user_posts` too
+      (async () => {
+        try {
+          await fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_posts?id=eq.${encodeURIComponent(postId)}`, {
+            method: 'DELETE',
+            headers: {
+              'apikey': SUPABASE_CONFIG.anonKey,
+              'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+            },
+            signal: AbortSignal.timeout(4000)
+          });
+        } catch (e) { }
+      })();
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ success: true, deleted: postId, removed: initialLen !== allPosts.length }));
     }
