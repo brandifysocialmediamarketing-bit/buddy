@@ -1563,28 +1563,58 @@ function handleRequest(req, res) {
     if (req.method === 'GET') {
       const rawUserId = (parsedUrl.searchParams.get('userId') || parsedUrl.searchParams.get('user') || '').trim().replace(/^c_/, '');
       const rawUsername = (parsedUrl.searchParams.get('username') || '').trim();
-      const allPosts = loadPosts();
-      if (!rawUserId && !rawUsername) {
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ success: true, posts: allPosts }));
-      }
+      let allPosts = loadPosts();
+
       const cleanIdKey = rawUserId ? getCleanUserKey(rawUserId) : '';
       const cleanUnameKey = rawUsername ? getCleanUserKey(rawUsername) : '';
-      const filtered = allPosts.filter(p => {
-        if (!p) return false;
-        const pUid = p.user_id ? String(p.user_id).trim() : '';
-        const pAid = p.author_id ? String(p.author_id).trim() : '';
-        const pUidClean = pUid ? getCleanUserKey(pUid) : '';
-        const pUnameClean = p.user_username ? getCleanUserKey(p.user_username) : '';
-        const pAnameClean = p.author_username ? getCleanUserKey(p.author_username) : '';
+      const targetUserKey = cleanUnameKey || cleanIdKey;
 
-        if (rawUserId && (pUid === rawUserId || pAid === rawUserId)) return true;
-        if (cleanIdKey && (pUidClean === cleanIdKey || pUnameClean === cleanIdKey || pAnameClean === cleanIdKey)) return true;
-        if (cleanUnameKey && (pUidClean === cleanUnameKey || pUnameClean === cleanUnameKey || pAnameClean === cleanUnameKey)) return true;
-        return false;
-      });
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ success: true, posts: filtered }));
+      // Also fetch & merge from Supabase `user_posts` for cross-device / Vercel persistence
+      (async () => {
+        try {
+          const sbUrl = targetUserKey
+            ? `${SUPABASE_CONFIG.url}/rest/v1/user_posts?user_key=eq.${encodeURIComponent(targetUserKey)}&select=id,post_data&order=created_at.desc`
+            : `${SUPABASE_CONFIG.url}/rest/v1/user_posts?select=id,post_data&order=created_at.desc&limit=100`;
+          const sbRes = await fetch(sbUrl, {
+            headers: { 'apikey': SUPABASE_CONFIG.anonKey, 'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}` },
+            signal: AbortSignal.timeout(3500)
+          });
+          if (sbRes.ok) {
+            const rows = await sbRes.json();
+            if (Array.isArray(rows)) {
+              rows.forEach(r => {
+                if (r && r.post_data && r.post_data.id) {
+                  const idx = allPosts.findIndex(p => p && p.id === r.post_data.id);
+                  if (idx === -1) allPosts.unshift(r.post_data);
+                  else allPosts[idx] = { ...allPosts[idx], ...r.post_data };
+                }
+              });
+            }
+          }
+        } catch (e) { }
+
+        if (!rawUserId && !rawUsername) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: true, posts: allPosts }));
+        }
+
+        const filtered = allPosts.filter(p => {
+          if (!p) return false;
+          const pUid = p.user_id ? String(p.user_id).trim() : '';
+          const pAid = p.author_id ? String(p.author_id).trim() : '';
+          const pUidClean = pUid ? getCleanUserKey(pUid) : '';
+          const pUnameClean = p.user_username ? getCleanUserKey(p.user_username) : '';
+          const pAnameClean = p.author_username ? getCleanUserKey(p.author_username) : '';
+
+          if (rawUserId && (pUid === rawUserId || pAid === rawUserId)) return true;
+          if (cleanIdKey && (pUidClean === cleanIdKey || pUnameClean === cleanIdKey || pAnameClean === cleanIdKey)) return true;
+          if (cleanUnameKey && (pUidClean === cleanUnameKey || pUnameClean === cleanUnameKey || pAnameClean === cleanUnameKey)) return true;
+          return false;
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: true, posts: filtered }));
+      })();
+      return;
     }
 
     if (req.method === 'POST') {
