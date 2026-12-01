@@ -1172,7 +1172,7 @@
       });
     }
 
-    _renderProfileView(currentViewedUserData || me);
+    _renderProfileView(currentViewedUserData || me, true);
     if (currentSocialModalUserKey) {
       _renderSocialListRowsOnly();
     }
