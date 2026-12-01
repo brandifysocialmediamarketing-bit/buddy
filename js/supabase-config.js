@@ -907,6 +907,8 @@ const BuddySupabase = (() => {
     subscribeToMessages,
     subscribeToCallSignals,
     sendCallSignal,
+    subscribeToFollowEvents,
+    broadcastFollowEvent,
     subscribeToAllMessages,
     deleteConversationMessages,
     deleteConversation,
