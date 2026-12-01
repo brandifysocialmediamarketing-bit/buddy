@@ -1503,6 +1503,7 @@ function handleRequest(req, res) {
       if (altG.length > following.length) following = altG;
     }
 
+    let supabaseSynced = false;
     // Also merge from Supabase `user_follows` if available
     (async () => {
       try {
@@ -1518,6 +1519,7 @@ function handleRequest(req, res) {
             })
           ]);
           if (fRes.ok) {
+            supabaseSynced = true;
             const sbFollowers = await fRes.json();
             if (Array.isArray(sbFollowers)) {
               sbFollowers.forEach(row => {
