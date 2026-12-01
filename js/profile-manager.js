@@ -266,11 +266,43 @@
       if (data && data.success) {
         const graph = _getSocialGraph();
         const canonicalKey = data.userKey || normKey;
-        graph.followers[canonicalKey] = data.followers || [];
-        graph.following[canonicalKey] = data.following || [];
+        let serverFollowers = Array.isArray(data.followers) ? data.followers.slice() : [];
+        let serverFollowing = Array.isArray(data.following) ? data.following.slice() : [];
+
+        // If me follows this user locally, auto-heal server & preserve me in followers
+        const me = _getCurrentUser();
+        const meKey = _normalizeUserKey(me);
+        if (me && meKey && canonicalKey !== meKey) {
+          const myFollowing = _pickBestSocialList(graph.following || {}, [meKey, (me.id || '').toLowerCase().trim()]);
+          const iFollowTarget = myFollowing.some(u => _normalizeUserKey(u) === canonicalKey || _normalizeUserKey(u) === normKey);
+          if (iFollowTarget && !serverFollowers.some(u => _isUserMatch(u, me))) {
+            const meClean = {
+              id: me.id,
+              name: me.name || meKey,
+              username: (me.username || meKey).replace(/^@/, ''),
+              avatar: me.avatar || '',
+              avatar_color: me.avatar_color || '#F43F5E',
+              is_verified: !!me.is_verified
+            };
+            serverFollowers.unshift(meClean);
+            // Auto-heal server graph in background
+            fetch('/api/users/follow', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                followerUser: meClean,
+                targetUser: currentViewedUserData || { id: canonicalKey, username: canonicalKey },
+                action: 'follow'
+              })
+            }).catch(() => { });
+          }
+        }
+
+        graph.followers[canonicalKey] = serverFollowers;
+        graph.following[canonicalKey] = serverFollowing;
         if (normKey !== canonicalKey) {
-          graph.followers[normKey] = data.followers || [];
-          graph.following[normKey] = data.following || [];
+          graph.followers[normKey] = serverFollowers;
+          graph.following[normKey] = serverFollowing;
         }
         _saveSocialGraph(graph);
 
@@ -280,8 +312,8 @@
           if (statBoxes && statBoxes.length >= 3) {
             const followersNum = statBoxes[1].querySelector('.iph-stat-num');
             const followingNum = statBoxes[2].querySelector('.iph-stat-num');
-            if (followersNum) followersNum.textContent = (data.followers || []).length;
-            if (followingNum) followingNum.textContent = (data.following || []).length;
+            if (followersNum) followersNum.textContent = serverFollowers.length;
+            if (followingNum) followingNum.textContent = serverFollowing.length;
           }
         }
         _updateDomSocialStats(canonicalKey);
