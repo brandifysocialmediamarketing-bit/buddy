@@ -139,6 +139,16 @@
     } catch (e) { }
   }
 
+  function _pickBestSocialList(map, keys) {
+    let best = [];
+    for (const k of keys) {
+      if (k && Array.isArray(map[k]) && map[k].length > best.length) {
+        best = map[k];
+      }
+    }
+    return best;
+  }
+
   function _getFollowers(user) {
     if (!user) return [];
     const graph = _getSocialGraph();
@@ -146,11 +156,8 @@
     const idKey = (typeof user === 'object' && user.id) ? String(user.id).toLowerCase().trim() : '';
     const unameKey = (typeof user === 'object' && user.username) ? String(user.username).replace(/^@/, '').toLowerCase().trim() : '';
 
-    let list = (key && graph.followers[key]) ||
-               (unameKey && graph.followers[unameKey]) ||
-               (idKey && graph.followers[idKey]) || null;
-
-    if (list && Array.isArray(list)) return list;
+    const list = _pickBestSocialList(graph.followers || {}, [key, unameKey, idKey]);
+    if (list.length > 0) return list;
     if (typeof user === 'object' && Array.isArray(user.followers)) return user.followers;
     return [];
   }
@@ -162,11 +169,8 @@
     const idKey = (typeof user === 'object' && user.id) ? String(user.id).toLowerCase().trim() : '';
     const unameKey = (typeof user === 'object' && user.username) ? String(user.username).replace(/^@/, '').toLowerCase().trim() : '';
 
-    let list = (key && graph.following[key]) ||
-               (unameKey && graph.following[unameKey]) ||
-               (idKey && graph.following[idKey]) || null;
-
-    if (list && Array.isArray(list)) return list;
+    const list = _pickBestSocialList(graph.following || {}, [key, unameKey, idKey]);
+    if (list.length > 0) return list;
     if (typeof user === 'object' && Array.isArray(user.following)) return user.following;
     return [];
   }
