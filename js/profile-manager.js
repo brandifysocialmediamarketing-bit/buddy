@@ -1286,11 +1286,11 @@
             });
           }
 
-          // 5. Update profile view
+          // 5. Update profile view (skip immediate remote sync so unfollow stays crisp)
           if (currentViewedUserData) {
-            _renderProfileView(currentViewedUserData);
+            _renderProfileView(currentViewedUserData, true);
           } else {
-            _renderProfileView(me);
+            _renderProfileView(me, true);
           }
 
           if (currentSocialModalUserKey) {
