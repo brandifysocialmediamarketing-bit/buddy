@@ -1547,6 +1547,7 @@ function handleRequest(req, res) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         success: true,
+        supabaseSynced,
         userKey: target,
         followers: followers,
         following: following
