@@ -106,11 +106,21 @@ const WallpaperManager = (() => {
   }
 
   function getAdjustments() {
+    let posX = parseInt(localStorage.getItem(KEY_POS_X) ?? '', 10);
+    let posY = parseInt(localStorage.getItem(KEY_POS_Y) ?? '', 10);
+    if (isNaN(posX) || isNaN(posY)) {
+      const legacy = (localStorage.getItem(KEY_POS) || 'center').trim().toLowerCase();
+      posX = legacy.includes('left') ? 0 : (legacy.includes('right') ? 100 : 50);
+      posY = legacy.includes('top') ? 0 : (legacy.includes('bottom') ? 100 : 50);
+    }
     return {
       dim: parseInt(localStorage.getItem(KEY_DIM) ?? '35', 10),
       blur: parseInt(localStorage.getItem(KEY_BLUR) ?? '0', 10),
       scale: parseInt(localStorage.getItem(KEY_SCALE) ?? '100', 10),
-      pos: localStorage.getItem(KEY_POS) || 'center'
+      posX: Math.min(100, Math.max(0, posX)),
+      posY: Math.min(100, Math.max(0, posY)),
+      fit: localStorage.getItem(KEY_FIT) || 'cover',
+      pos: `${Math.min(100, Math.max(0, posX))}% ${Math.min(100, Math.max(0, posY))}%`
     };
   }
 
@@ -118,7 +128,22 @@ const WallpaperManager = (() => {
     if (key === 'dim') localStorage.setItem(KEY_DIM, val);
     if (key === 'blur') localStorage.setItem(KEY_BLUR, val);
     if (key === 'scale') localStorage.setItem(KEY_SCALE, val);
-    if (key === 'pos') localStorage.setItem(KEY_POS, val);
+    if (key === 'posX') localStorage.setItem(KEY_POS_X, val);
+    if (key === 'posY') localStorage.setItem(KEY_POS_Y, val);
+    if (key === 'fit') localStorage.setItem(KEY_FIT, val);
+    if (key === 'pos') {
+      localStorage.setItem(KEY_POS, val);
+      const parts = String(val).trim().split(/\s+/);
+      if (parts.length >= 2) {
+        const px = parseInt(parts[0], 10);
+        const py = parseInt(parts[1], 10);
+        if (!isNaN(px)) localStorage.setItem(KEY_POS_X, px);
+        if (!isNaN(py)) localStorage.setItem(KEY_POS_Y, py);
+      } else if (val === 'center') {
+        localStorage.setItem(KEY_POS_X, 50);
+        localStorage.setItem(KEY_POS_Y, 50);
+      }
+    }
     applyAdjustments();
   }
 
@@ -126,15 +151,42 @@ const WallpaperManager = (() => {
     const adj = getAdjustments();
     const imgEl = document.getElementById('chat-wallpaper-img');
     const dimEl = document.getElementById('chat-wallpaper-dim');
+    const previewImgEl = document.getElementById('wp-live-preview-img');
+    const previewDimEl = document.getElementById('wp-live-preview-dim');
+    const posStr = `${adj.posX}% ${adj.posY}%`;
+    const isCustom = getActive() === 'custom' && !!getCustomData();
 
     if (dimEl) {
       dimEl.style.background = 'rgba(0, 0, 0, ' + (adj.dim / 100) + ')';
+    }
+    if (previewDimEl) {
+      previewDimEl.style.background = 'rgba(0, 0, 0, ' + (adj.dim / 100) + ')';
     }
 
     if (imgEl) {
       imgEl.style.filter = 'blur(' + adj.blur + 'px)';
       imgEl.style.transform = 'scale(' + (adj.scale / 100) + ')';
-      imgEl.style.backgroundPosition = adj.pos;
+      imgEl.style.backgroundPosition = posStr;
+      if (isCustom) {
+        imgEl.style.backgroundSize = adj.fit;
+      }
+    }
+
+    if (previewImgEl) {
+      if (isCustom) {
+        const safeUrl = getCustomData().replace(/"/g, '\\\"');
+        previewImgEl.style.background = 'none';
+        previewImgEl.style.backgroundImage = 'url("' + safeUrl + '")';
+        previewImgEl.style.backgroundRepeat = 'no-repeat';
+        previewImgEl.style.backgroundSize = adj.fit;
+      } else {
+        const found = PRESETS.find(p => p.id === getActive()) || PRESETS[0];
+        previewImgEl.style.background = found.fullBackground;
+        previewImgEl.style.backgroundSize = getActive() === 'doodles' ? '160px 160px' : (getActive() === 'cyber-grid' ? '36px 36px' : 'cover');
+      }
+      previewImgEl.style.backgroundPosition = posStr;
+      previewImgEl.style.filter = 'blur(' + adj.blur + 'px)';
+      previewImgEl.style.transform = 'scale(' + (adj.scale / 100) + ')';
     }
 
     // Sync sliders and value tags
@@ -153,12 +205,21 @@ const WallpaperManager = (() => {
     if (scaleSlider) scaleSlider.value = adj.scale;
     if (scaleVal) scaleVal.textContent = adj.scale + '%';
 
-    const posVal = document.getElementById('wp-pos-val');
-    if (posVal) posVal.textContent = adj.pos.charAt(0).toUpperCase() + adj.pos.slice(1);
+    const posXSlider = document.getElementById('wp-posx-slider');
+    const posXVal = document.getElementById('wp-posx-val');
+    if (posXSlider) posXSlider.value = adj.posX;
+    if (posXVal) posXVal.textContent = adj.posX + '%';
 
-    const posBtns = document.querySelectorAll('.pos-btn');
-    posBtns.forEach(b => {
-      b.classList.toggle('active', b.dataset.pos === adj.pos);
+    const posYSlider = document.getElementById('wp-posy-slider');
+    const posYVal = document.getElementById('wp-posy-val');
+    if (posYSlider) posYSlider.value = adj.posY;
+    if (posYVal) posYVal.textContent = adj.posY + '%';
+
+    document.querySelectorAll('.pos-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.pos === posStr);
+    });
+    document.querySelectorAll('.wp-fit-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.fit === adj.fit);
     });
   }
 
