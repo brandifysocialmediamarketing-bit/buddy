@@ -10,6 +10,9 @@ const WallpaperManager = (() => {
   const KEY_BLUR = 'buddy_wp_blur';
   const KEY_SCALE = 'buddy_wp_scale';
   const KEY_POS = 'buddy_wp_pos';
+  const KEY_POS_X = 'buddy_wp_posx';
+  const KEY_POS_Y = 'buddy_wp_posy';
+  const KEY_FIT = 'buddy_wp_fit';
 
   const PRESETS = [
     {
