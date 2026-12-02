@@ -164,11 +164,12 @@ const WallpaperManager = (() => {
     }
 
     if (imgEl) {
-      imgEl.style.filter = 'blur(' + adj.blur + 'px)';
-      imgEl.style.transform = 'scale(' + (adj.scale / 100) + ')';
-      imgEl.style.backgroundPosition = posStr;
+      imgEl.style.setProperty('inset', adj.blur > 0 ? '-25px' : '0px', 'important');
+      imgEl.style.setProperty('filter', 'blur(' + adj.blur + 'px)', 'important');
+      imgEl.style.setProperty('transform', 'scale(' + (adj.scale / 100) + ')', 'important');
+      imgEl.style.setProperty('background-position', posStr, 'important');
       if (isCustom) {
-        imgEl.style.backgroundSize = adj.fit;
+        imgEl.style.setProperty('background-size', adj.fit, 'important');
       }
     }
 
