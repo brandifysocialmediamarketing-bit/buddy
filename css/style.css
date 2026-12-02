@@ -5162,9 +5162,9 @@ body {
 
 .chat-wallpaper-img {
   position: absolute !important;
-  inset: -25px !important;
-  background-size: cover !important;
-  background-position: center !important;
+  inset: 0px;
+  background-size: cover;
+  background-position: center;
   background-repeat: no-repeat !important;
   transition: filter 0.15s ease, transform 0.15s ease, background 0.3s ease !important;
   transform-origin: center center !important;
