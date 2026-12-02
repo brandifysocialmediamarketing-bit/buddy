@@ -18097,9 +18097,12 @@ body {
   }
 }
 
-.insta-tab,
-.insta-tab:focus,
-.insta-tab:focus-visible {
+.pos-btn.active,
+.wp-fit-btn.active {
+  background: var(--primary) !important;
+  color: #ffffff !important;
+  border-color: var(--primary) !important;
+}
   outline: none !important;
   box-shadow: none !important;
 }
