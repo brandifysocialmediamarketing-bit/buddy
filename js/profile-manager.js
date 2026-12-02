@@ -571,9 +571,12 @@
     const isLockedPrivate = Boolean(user.is_private && !isAcceptedFollower);
     const isRequested = _isFollowRequested(me.id, user.id);
 
-    // Sync social graph in background
+    // Sync social graph in background (target AND me so Follow Back is always accurate)
     if (!skipRemoteSync) {
       _syncUserSocial(cleanUserUname || user.id);
+      if (!isMe && (cleanMeUname || me.id)) {
+        _syncUserSocial(cleanMeUname || me.id);
+      }
     }
 
     // 1. Top Bar
