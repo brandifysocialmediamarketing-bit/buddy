@@ -1822,6 +1822,60 @@
 
         <!-- Adjustments Panel -->
         <div class="wallpaper-adjust-panel">
+          <!-- Live Interactive Drag-to-Position Preview -->
+          <div style="margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:6px;">
+              <span>✋ Drag Image to Adjust Position</span>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn-secondary wp-fit-btn active" data-fit="cover" style="padding:2px 8px; font-size:11px;">Fill</button>
+                <button type="button" class="btn-secondary wp-fit-btn" data-fit="contain" style="padding:2px 8px; font-size:11px;">Fit Full</button>
+              </div>
+            </div>
+            <div id="wp-live-preview" style="position:relative; width:100%; height:150px; border-radius:14px; overflow:hidden; border:1px solid var(--border); cursor:grab; touch-action:none; background:#0d0f18;">
+              <div id="wp-live-preview-img" style="position:absolute; inset:0; background-repeat:no-repeat; background-size:cover; background-position:50% 50%; transition:none;"></div>
+              <div id="wp-live-preview-dim" style="position:absolute; inset:0; background:rgba(0,0,0,0.35); pointer-events:none;"></div>
+              <div style="position:relative; z-index:2; padding:10px 12px; display:flex; flex-direction:column; gap:6px; pointer-events:none;">
+                <div style="align-self:flex-start; background:rgba(30,32,48,0.88); color:#fff; padding:6px 10px; border-radius:12px 12px 12px 4px; font-size:11px;">Hey! ✨</div>
+                <div style="align-self:flex-end; background:var(--primary); color:#fff; padding:6px 10px; border-radius:12px 12px 4px 12px; font-size:11px;">Looking great! 🔥</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Position Presets -->
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+            <button type="button" class="btn-secondary pos-btn" data-pos="50% 0%" style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">⬆️ Top</button>
+            <button type="button" class="btn-secondary pos-btn" data-pos="50% 50%" style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">⏺️ Center</button>
+            <button type="button" class="btn-secondary pos-btn" data-pos="50% 100%" style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">⬇️ Bottom</button>
+            <button type="button" class="btn-secondary pos-btn" data-pos="0% 50%" style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">⬅️ Left</button>
+            <button type="button" class="btn-secondary pos-btn" data-pos="100% 50%" style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">➡️ Right</button>
+          </div>
+
+          <!-- Up / Down (Vertical Position) -->
+          <div class="adjust-control-row">
+            <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px;">
+              <span>Up ↕ Down (Vertical)</span><span id="wp-posy-val" style="font-weight:700;">50%</span>
+            </div>
+            <input type="range" id="wp-posy-slider" min="0" max="100" value="50"
+              style="width:100%; accent-color:var(--primary);" />
+          </div>
+
+          <!-- Left / Right (Horizontal Position) -->
+          <div class="adjust-control-row">
+            <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px;">
+              <span>Left ↔ Right (Side)</span><span id="wp-posx-val" style="font-weight:700;">50%</span>
+            </div>
+            <input type="range" id="wp-posx-slider" min="0" max="100" value="50"
+              style="width:100%; accent-color:var(--primary);" />
+          </div>
+
+          <div class="adjust-control-row">
+            <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px;">
+              <span>Zoom / Scale</span><span id="wp-scale-val" style="font-weight:700;">100%</span>
+            </div>
+            <input type="range" id="wp-scale-slider" min="80" max="200" value="100"
+              style="width:100%; accent-color:var(--primary);" />
+          </div>
+
           <div class="adjust-control-row">
             <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px;">
               <span>Darken / Dim</span><span id="wp-dim-val" style="font-weight:700;">35%</span>
@@ -1836,16 +1890,9 @@
             <input type="range" id="wp-blur-slider" min="0" max="25" value="0"
               style="width:100%; accent-color:var(--primary);" />
           </div>
-          <div class="adjust-control-row">
-            <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px;">
-              <span>Zoom / Scale</span><span id="wp-scale-val" style="font-weight:700;">100%</span>
-            </div>
-            <input type="range" id="wp-scale-slider" min="100" max="160" value="100"
-              style="width:100%; accent-color:var(--primary);" />
-          </div>
           <div style="display:flex; justify-content:flex-end; margin-top:8px;">
             <button class="btn-secondary" id="reset-adjust-btn" style="padding:4px 10px; font-size:11px;">Reset
-              Sliders</button>
+              Adjustments</button>
           </div>
         </div>
       </div>
