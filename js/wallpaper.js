@@ -625,11 +625,74 @@ const WallpaperManager = (() => {
       });
     }
 
+    // Position X & Y sliders (Left/Right & Up/Down)
+    document.getElementById('wp-posx-slider')?.addEventListener('input', (e) => {
+      setAdjustment('posX', e.target.value);
+    });
+    document.getElementById('wp-posy-slider')?.addEventListener('input', (e) => {
+      setAdjustment('posY', e.target.value);
+    });
+
+    // Fit mode buttons (Fill / Fit Full)
+    document.querySelectorAll('.wp-fit-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setAdjustment('fit', btn.dataset.fit || 'cover');
+      });
+    });
+
+    // Live Drag-to-Reposition on #wp-live-preview (Mouse & Touch)
+    const previewBox = document.getElementById('wp-live-preview');
+    if (previewBox && !previewBox.dataset.dragBound) {
+      previewBox.dataset.dragBound = '1';
+      let isDragging = false;
+      let startX = 0, startY = 0, startPosX = 50, startPosY = 50;
+
+      const onStart = (cx, cy) => {
+        isDragging = true;
+        previewBox.style.cursor = 'grabbing';
+        const adj = getAdjustments();
+        startX = cx;
+        startY = cy;
+        startPosX = adj.posX;
+        startPosY = adj.posY;
+      };
+      const onMove = (cx, cy) => {
+        if (!isDragging) return;
+        const dx = cx - startX;
+        const dy = cy - startY;
+        const nextX = Math.min(100, Math.max(0, Math.round(startPosX - dx * 0.45)));
+        const nextY = Math.min(100, Math.max(0, Math.round(startPosY - dy * 0.45)));
+        localStorage.setItem(KEY_POS_X, nextX);
+        localStorage.setItem(KEY_POS_Y, nextY);
+        applyAdjustments();
+      };
+      const onEnd = () => {
+        if (!isDragging) return;
+        isDragging = false;
+        previewBox.style.cursor = 'grab';
+      };
+
+      previewBox.addEventListener('mousedown', (e) => { e.preventDefault(); onStart(e.clientX, e.clientY); });
+      window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onEnd);
+
+      previewBox.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches[0]) onStart(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      previewBox.addEventListener('touchmove', (e) => {
+        if (isDragging && e.touches && e.touches[0]) {
+          e.preventDefault();
+          onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+      previewBox.addEventListener('touchend', onEnd);
+    }
+
     // Position buttons
     const posBtns = document.querySelectorAll('.pos-btn');
     posBtns.forEach(btn => {
       btn.addEventListener('click', () => {
-        const pos = btn.dataset.pos || 'center';
+        const pos = btn.dataset.pos || '50% 50%';
         setAdjustment('pos', pos);
       });
     });
@@ -639,7 +702,10 @@ const WallpaperManager = (() => {
       setAdjustment('dim', 35);
       setAdjustment('blur', 0);
       setAdjustment('scale', 100);
-      setAdjustment('pos', 'center');
+      setAdjustment('posX', 50);
+      setAdjustment('posY', 50);
+      setAdjustment('fit', 'cover');
+      setAdjustment('pos', '50% 50%');
       if (typeof window.showToast === 'function') window.showToast('🔄 Adjustments reset to default');
     });
   }
