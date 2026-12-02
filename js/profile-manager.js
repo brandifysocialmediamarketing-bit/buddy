@@ -195,14 +195,25 @@
     return [];
   }
 
-  function _isFollowing(me, targetUser) {
-    if (!me || !targetUser) return false;
-    const meKey = _normalizeUserKey(me);
-    const targetKey = _normalizeUserKey(targetUser);
-    if (meKey && targetKey && meKey === targetKey) return false;
-    const following = _getFollowing(me);
-    if (!Array.isArray(following) || following.length === 0) return false;
-    return following.some(u => _isUserMatch(u, targetUser));
+  function _isFollowing(followerUser, targetUser) {
+    if (!followerUser || !targetUser) return false;
+    const fKey = _normalizeUserKey(followerUser);
+    const tKey = _normalizeUserKey(targetUser);
+    if (fKey && tKey && fKey === tKey) return false;
+    // Check followerUser's following list
+    const following = _getFollowing(followerUser);
+    if (Array.isArray(following) && following.some(u => _isUserMatch(u, targetUser))) {
+      return true;
+    }
+    // Also check targetUser's followers list (handles cases where only target's followers were synced)
+    const graph = _getSocialGraph();
+    const tIdKey = (typeof targetUser === 'object' && targetUser.id) ? String(targetUser.id).toLowerCase().trim() : '';
+    const tUnameKey = (typeof targetUser === 'object' && targetUser.username) ? String(targetUser.username).replace(/^@/, '').toLowerCase().trim() : '';
+    const targetFollowers = _pickBestSocialList(graph.followers || {}, [tKey, tUnameKey, tIdKey]);
+    if (Array.isArray(targetFollowers) && targetFollowers.some(u => _isUserMatch(u, followerUser))) {
+      return true;
+    }
+    return false;
   }
 
   function _isUserMatch(u, target) {
