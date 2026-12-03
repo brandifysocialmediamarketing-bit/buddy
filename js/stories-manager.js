@@ -74,11 +74,22 @@ const StoriesManager = (() => {
   function _getCurrentUser() {
     if (window.ChatManager && typeof window.ChatManager.getCurrentUser === 'function') {
       const u = window.ChatManager.getCurrentUser();
-      if (u) return u;
+      if (u && (u.id || u.username)) return u;
     }
     try {
-      const sess = localStorage.getItem('buddy-session');
-      if (sess) return JSON.parse(sess);
+      const raw = localStorage.getItem('buddy-session');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const u = (parsed && parsed.user) ? parsed.user : parsed;
+        if (u && (u.id || u.username)) return u;
+      }
+    } catch (e) {}
+    try {
+      const rawProf = localStorage.getItem('user_profile');
+      if (rawProf) {
+        const u = JSON.parse(rawProf);
+        if (u && (u.id || u.username)) return u;
+      }
     } catch (e) {}
     return { id: 'guest', name: 'You', username: '@you', color: '#f43f5e' };
   }
