@@ -17518,7 +17518,6 @@ body.keyboard-visible .composer {
 /* Instagram Story Modals - ALWAYS ON TOP OF STORY VIEWER (Story Viewer is 100070) */
 #insta-add-highlight-overlay,
 #insta-highlight-options-overlay,
-#insta-create-highlight-overlay,
 #insta-story-viewers-overlay {
   z-index: 100099 !important;
   position: fixed !important;
@@ -17528,6 +17527,18 @@ body.keyboard-visible .composer {
   -webkit-backdrop-filter: blur(8px) !important;
   display: flex !important;
   align-items: flex-end !important;
+  justify-content: center !important;
+}
+
+#insta-create-highlight-overlay {
+  z-index: 100099 !important;
+  position: fixed !important;
+  inset: 0 !important;
+  background: rgba(0, 0, 0, 0.72) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  display: flex !important;
+  align-items: center !important;
   justify-content: center !important;
 }
 
