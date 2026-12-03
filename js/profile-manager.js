@@ -1167,19 +1167,6 @@
       });
     }
 
-    // Notify target in Activity Manager
-    if (window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
-      window.ActivityManager.addActivity({
-        type: 'follow',
-        sender_id: me.id,
-        sender_name: me.name,
-        sender_username: me.username,
-        sender_color: me.avatar_color,
-        sender_verified: me.is_verified,
-        text: 'started following you.'
-      });
-    }
-
     _renderProfileView(currentViewedUserData || me, true);
     if (currentSocialModalUserKey) {
       _renderSocialListRowsOnly();
@@ -2669,18 +2656,32 @@
 
         function _isFollowRequested(senderId, targetId) {
           if (!senderId || !targetId) return false;
+          const sKey = _normalizeUserKey(senderId);
+          const tKey = _normalizeUserKey(targetId);
           const list = _getFollowRequests();
-          return list.some(r => (r.sender_id === senderId || r.sender_username === senderId) && (r.target_id === targetId || r.target_username === targetId) && r.status === 'pending');
+          return list.some(r =>
+            r.status === 'pending' &&
+            (r.sender_id === senderId || _normalizeUserKey(r.sender_username || r.sender_key || r.sender_id) === sKey) &&
+            (r.target_id === targetId || _normalizeUserKey(r.target_username || r.target_key || r.target_id) === tKey)
+          );
         }
 
         function _createFollowRequest(meClean, targetClean) {
           const list = _getFollowRequests();
-          const existing = list.find(r => r.sender_id === meClean.id && r.target_id === targetClean.id);
-          if (existing) {
-            existing.status = 'pending';
+          const sKey = _normalizeUserKey(meClean);
+          const tKey = _normalizeUserKey(targetClean);
+          let reqObj = list.find(r =>
+            _normalizeUserKey(r.sender_username || r.sender_key || r.sender_id) === sKey &&
+            _normalizeUserKey(r.target_username || r.target_key || r.target_id) === tKey
+          );
+          if (reqObj) {
+            reqObj.status = 'pending';
+            reqObj.created_at = new Date().toISOString();
           } else {
-            list.push({
+            reqObj = {
               id: 'freq_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+              sender_key: sKey,
+              target_key: tKey,
               sender_id: meClean.id,
               sender_username: meClean.username,
               sender_name: meClean.name,
@@ -2691,35 +2692,64 @@
               target_name: targetClean.name,
               status: 'pending',
               created_at: new Date().toISOString()
-            });
+            };
+            list.push(reqObj);
           }
           _saveFollowRequests(list);
 
-          // Send Activity Hub notification to target
-          if (window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
-            window.ActivityManager.addActivity({
-              id: 'freq_act_' + Date.now(),
-              type: 'friend_request',
-              sender_id: meClean.id,
-              sender_name: meClean.name,
-              sender_username: meClean.username,
-              sender_color: meClean.avatar_color,
-              sender_avatar: meClean.avatar,
-              sender_verified: meClean.is_verified,
-              text: 'requested to follow you.',
-              status: 'pending',
-              created_at: new Date().toISOString()
+          fetch('/api/users/follow-request', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'create', senderUser: meClean, targetUser: targetClean })
+          }).catch(() => { });
+
+          if (window.BuddySupabase && typeof window.BuddySupabase.broadcastFollowRequestEvent === 'function') {
+            window.BuddySupabase.broadcastFollowRequestEvent({
+              action: 'create',
+              id: reqObj.id,
+              senderKey: sKey,
+              targetKey: tKey,
+              senderUser: meClean,
+              targetUser: targetClean,
+              created_at: reqObj.created_at
             });
           }
         }
 
         function cancelFollowRequest(targetIdentifier) {
           const me = _getCurrentUser();
+          const meKey = _normalizeUserKey(me);
           const targetUser = _resolveTargetUser(targetIdentifier);
-          const targetId = targetUser ? targetUser.id : targetIdentifier;
+          const targetClean = targetUser ? {
+            id: targetUser.id || targetIdentifier,
+            name: targetUser.name || targetIdentifier,
+            username: (targetUser.username || String(targetIdentifier)).replace(/^@/, '')
+          } : { id: targetIdentifier, username: String(targetIdentifier).replace(/^@/, '') };
+          const targetKey = _normalizeUserKey(targetClean);
+
           let list = _getFollowRequests();
-          list = list.filter(r => !(r.sender_id === me.id && (r.target_id === targetId || r.target_username === targetIdentifier)));
+          list = list.filter(r => !(
+            (r.sender_id === me.id || _normalizeUserKey(r.sender_username || r.sender_key || r.sender_id) === meKey) &&
+            (r.target_id === targetClean.id || _normalizeUserKey(r.target_username || r.target_key || r.target_id) === targetKey)
+          ));
           _saveFollowRequests(list);
+
+          fetch('/api/users/follow-request', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'cancel', senderUser: me, targetUser: targetClean })
+          }).catch(() => { });
+
+          if (window.BuddySupabase && typeof window.BuddySupabase.broadcastFollowRequestEvent === 'function') {
+            window.BuddySupabase.broadcastFollowRequestEvent({
+              action: 'cancel',
+              senderKey: meKey,
+              targetKey: targetKey,
+              senderUser: me,
+              targetUser: targetClean
+            });
+          }
+
           if (window.showToast) window.showToast('Follow request cancelled');
           _renderProfileView(currentViewedUserData || me);
         }
@@ -2728,9 +2758,13 @@
           const me = _getCurrentUser();
           const meKey = _normalizeUserKey(me);
           const graph = _getSocialGraph();
+          const sIdKey = _normalizeUserKey(senderId);
 
           let list = _getFollowRequests();
-          const req = list.find(r => (r.sender_id === senderId || r.sender_username === senderId) && r.target_id === me.id);
+          const req = list.find(r =>
+            (r.sender_id === senderId || _normalizeUserKey(r.sender_username || r.sender_key || r.sender_id) === sIdKey) &&
+            (r.target_id === me.id || _normalizeUserKey(r.target_username || r.target_key || r.target_id) === meKey)
+          );
           if (req) {
             req.status = 'accepted';
             _saveFollowRequests(list);
@@ -2768,23 +2802,126 @@
 
           _saveSocialGraph(graph);
 
-          fetch('/api/users/follow', {
+          fetch('/api/users/follow-request', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ followerUser: senderClean, targetUser: meClean, action: 'follow' })
+            body: JSON.stringify({ action: 'accept', senderUser: senderClean, targetUser: meClean })
           }).catch(() => { });
+
+          if (window.BuddySupabase) {
+            if (typeof window.BuddySupabase.broadcastFollowRequestEvent === 'function') {
+              window.BuddySupabase.broadcastFollowRequestEvent({
+                action: 'accept',
+                senderKey: senderKey,
+                targetKey: meKey,
+                senderUser: senderClean,
+                targetUser: meClean
+              });
+            }
+            if (typeof window.BuddySupabase.broadcastFollowEvent === 'function') {
+              window.BuddySupabase.broadcastFollowEvent({
+                action: 'follow',
+                followerKey: senderKey,
+                targetKey: meKey,
+                followerUser: senderClean,
+                targetUser: meClean
+              });
+            }
+          }
 
           _renderProfileView(currentViewedUserData || me);
         }
 
         function rejectFollowRequest(senderId) {
           const me = _getCurrentUser();
+          const meKey = _normalizeUserKey(me);
+          const sIdKey = _normalizeUserKey(senderId);
           let list = _getFollowRequests();
-          const req = list.find(r => (r.sender_id === senderId || r.sender_username === senderId) && r.target_id === me.id);
+          const req = list.find(r =>
+            (r.sender_id === senderId || _normalizeUserKey(r.sender_username || r.sender_key || r.sender_id) === sIdKey) &&
+            (r.target_id === me.id || _normalizeUserKey(r.target_username || r.target_key || r.target_id) === meKey)
+          );
           if (req) {
             req.status = 'rejected';
             _saveFollowRequests(list);
           }
+          const senderClean = req ? {
+            id: req.sender_id,
+            name: req.sender_name,
+            username: req.sender_username
+          } : { id: senderId, username: sIdKey };
+
+          fetch('/api/users/follow-request', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'reject', senderUser: senderClean, targetUser: me })
+          }).catch(() => { });
+
+          if (window.BuddySupabase && typeof window.BuddySupabase.broadcastFollowRequestEvent === 'function') {
+            window.BuddySupabase.broadcastFollowRequestEvent({
+              action: 'reject',
+              senderKey: _normalizeUserKey(senderClean),
+              targetKey: meKey,
+              senderUser: senderClean,
+              targetUser: me
+            });
+          }
+        }
+
+        async function syncFollowRequests() {
+          const me = _getCurrentUser();
+          const meKey = _normalizeUserKey(me);
+          if (!meKey || meKey === 'user' || meKey === 'current_user') return;
+          try {
+            const resp = await fetch('/api/users/follow-requests?user=' + encodeURIComponent(meKey));
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (!data || !data.success) return;
+
+            const incoming = Array.isArray(data.incoming) ? data.incoming : [];
+            const outgoing = Array.isArray(data.outgoing) ? data.outgoing : [];
+            const list = _getFollowRequests();
+            let changed = false;
+
+            const mergeReq = (r) => {
+              const sKey = _normalizeUserKey(r.sender_key || r.sender_username || r.sender_id);
+              const tKey = _normalizeUserKey(r.target_key || r.target_username || r.target_id);
+              const exists = list.some(x =>
+                _normalizeUserKey(x.sender_key || x.sender_username || x.sender_id) === sKey &&
+                _normalizeUserKey(x.target_key || x.target_username || x.target_id) === tKey &&
+                x.status === 'pending'
+              );
+              if (!exists) {
+                list.unshift(r);
+                changed = true;
+              }
+            };
+
+            incoming.forEach(r => {
+              mergeReq(r);
+              if (window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
+                window.ActivityManager.addActivity({
+                  id: 'freq_act_' + (r.id || _normalizeUserKey(r.sender_username || r.sender_id)),
+                  type: 'friend_request',
+                  sender_id: r.sender_id || r.sender_key,
+                  sender_name: r.sender_name || r.sender_username || r.sender_key,
+                  sender_username: r.sender_username || r.sender_key,
+                  sender_color: r.sender_color || '#6366F1',
+                  sender_avatar: r.sender_avatar || '',
+                  text: 'requested to follow you.',
+                  status: 'pending',
+                  created_at: r.created_at || new Date().toISOString()
+                }, { silent: true });
+              }
+            });
+
+            outgoing.forEach(mergeReq);
+
+            if (changed) {
+              _saveFollowRequests(list);
+              if (currentViewedUserData) _renderProfileView(currentViewedUserData, true);
+            }
+          } catch (e) { }
         }
 
         function openSettings() {
@@ -3230,6 +3367,19 @@
           if (!graph.followers[tKey].some(u => _normalizeUserKey(u) === fKey)) {
             graph.followers[tKey].unshift(fClean);
           }
+          const meKey = _normalizeUserKey(_getCurrentUser());
+          if (tKey === meKey && window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
+            window.ActivityManager.addActivity({
+              type: 'follow',
+              sender_id: fClean.id || fKey,
+              sender_name: fClean.name || fClean.username || fKey,
+              sender_username: fClean.username || fKey,
+              sender_color: fClean.avatar_color || '#6366F1',
+              sender_avatar: fClean.avatar || '',
+              sender_verified: !!fClean.is_verified,
+              text: 'started following you.'
+            });
+          }
         } else if (ev.action === 'unfollow') {
           graph.following[fKey] = graph.following[fKey].filter(u => _normalizeUserKey(u) !== tKey);
           graph.followers[tKey] = graph.followers[tKey].filter(u => _normalizeUserKey(u) !== fKey);
@@ -3252,6 +3402,81 @@
         if (currentSocialModalUserKey && (currentSocialModalUserKey === fKey || currentSocialModalUserKey === tKey)) {
           _renderSocialListRowsOnly();
         }
+      }, (reqEv) => {
+        if (!reqEv || !reqEv.action) return;
+        const me = _getCurrentUser();
+        const meKey = _normalizeUserKey(me);
+        const sKey = _normalizeUserKey(reqEv.senderKey || reqEv.senderUser);
+        const tKey = _normalizeUserKey(reqEv.targetKey || reqEv.targetUser);
+        if (!sKey || !tKey) return;
+
+        let list = _getFollowRequests();
+        if (reqEv.action === 'create') {
+          const sUser = reqEv.senderUser || { id: sKey, username: sKey, name: sKey };
+          const tUser = reqEv.targetUser || { id: tKey, username: tKey, name: tKey };
+          const existing = list.find(r =>
+            _normalizeUserKey(r.sender_key || r.sender_username || r.sender_id) === sKey &&
+            _normalizeUserKey(r.target_key || r.target_username || r.target_id) === tKey
+          );
+          if (existing) {
+            existing.status = 'pending';
+          } else {
+            list.unshift({
+              id: reqEv.id || ('freq_' + Date.now()),
+              sender_key: sKey,
+              target_key: tKey,
+              sender_id: sUser.id || sKey,
+              sender_username: sUser.username || sKey,
+              sender_name: sUser.name || sUser.username || sKey,
+              sender_avatar: sUser.avatar || '',
+              sender_color: sUser.avatar_color || '#6366F1',
+              target_id: tUser.id || tKey,
+              target_username: tUser.username || tKey,
+              target_name: tUser.name || tKey,
+              status: 'pending',
+              created_at: reqEv.created_at || new Date().toISOString()
+            });
+          }
+          _saveFollowRequests(list);
+
+          if (tKey === meKey && window.ActivityManager && typeof window.ActivityManager.addActivity === 'function') {
+            window.ActivityManager.addActivity({
+              id: 'freq_act_' + (reqEv.id || sKey),
+              type: 'friend_request',
+              sender_id: sUser.id || sKey,
+              sender_name: sUser.name || sUser.username || sKey,
+              sender_username: sUser.username || sKey,
+              sender_color: sUser.avatar_color || '#6366F1',
+              sender_avatar: sUser.avatar || '',
+              sender_verified: !!sUser.is_verified,
+              text: 'requested to follow you.',
+              status: 'pending',
+              created_at: reqEv.created_at || new Date().toISOString()
+            });
+          }
+        } else if (reqEv.action === 'cancel' || reqEv.action === 'reject') {
+          list = list.filter(r => !(
+            _normalizeUserKey(r.sender_key || r.sender_username || r.sender_id) === sKey &&
+            _normalizeUserKey(r.target_key || r.target_username || r.target_id) === tKey
+          ));
+          _saveFollowRequests(list);
+          if (tKey === meKey && window.ActivityManager && typeof window.ActivityManager.removeActivityBySender === 'function') {
+            window.ActivityManager.removeActivityBySender(sKey, 'friend_request');
+          }
+        } else if (reqEv.action === 'accept') {
+          list = list.filter(r => !(
+            _normalizeUserKey(r.sender_key || r.sender_username || r.sender_id) === sKey &&
+            _normalizeUserKey(r.target_key || r.target_username || r.target_id) === tKey
+          ));
+          _saveFollowRequests(list);
+        }
+
+        if (currentViewedUserData) {
+          const viewedKey = _normalizeUserKey(currentViewedUserData);
+          if (viewedKey === sKey || viewedKey === tKey) {
+            _renderProfileView(currentViewedUserData, true);
+          }
+        }
       });
       return true;
     };
@@ -3266,6 +3491,7 @@
     const meKey = _normalizeUserKey(me);
     if (meKey && meKey !== 'user' && meKey !== 'current_user') {
       _syncUserSocial(meKey);
+      syncFollowRequests();
     }
   }
 
@@ -3444,6 +3670,7 @@
     cancelFollowRequest,
     acceptFollowRequest,
     rejectFollowRequest,
+    syncFollowRequests,
     // Instagram Avatar & Notes Public Methods
     handleAvatarClick,
     openAvatarActionSheet,
