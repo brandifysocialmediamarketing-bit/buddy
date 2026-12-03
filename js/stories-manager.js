@@ -90,10 +90,15 @@ const StoriesManager = (() => {
       if (!raw) return [];
       const list = JSON.parse(raw);
       const now = Date.now();
-      // Keep only stories less than 24h old
-      const valid = list.filter(s => {
+      const valid = [];
+      list.forEach(s => {
         const time = new Date(s.created_at).getTime();
-        return (now - time) < 24 * 60 * 60 * 1000;
+        if ((now - time) < 24 * 60 * 60 * 1000) {
+          valid.push(s);
+        } else {
+          // 24h expired: ensure story is moved into Stories Archive
+          _archiveStory(s);
+        }
       });
       if (valid.length !== list.length) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(valid));
