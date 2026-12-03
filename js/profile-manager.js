@@ -295,7 +295,7 @@
         if (me && meKey && canonicalKey !== meKey) {
           const myFollowing = _pickBestSocialList(graph.following || {}, [meKey, (me.id || '').toLowerCase().trim()]);
           const iFollowTarget = myFollowing.some(u => _normalizeUserKey(u) === canonicalKey || _normalizeUserKey(u) === normKey);
-          if (iFollowTarget && !serverFollowers.some(u => _isUserMatch(u, me))) {
+          if (iFollowTarget && !serverFollowers.some(u => _isUserMatch(u, me)) && !(currentViewedUserData && currentViewedUserData.is_private)) {
             const meClean = {
               id: me.id,
               name: me.name || meKey,
@@ -1104,6 +1104,31 @@
       followed_at: Date.now()
     };
 
+    // Verify latest privacy status from server if not explicitly known on targetUser
+    if (targetUser.is_private === undefined || targetUser.is_private === null) {
+      try {
+        const sResp = await fetch('/api/users/search?q=' + encodeURIComponent(targetKey));
+        if (sResp.ok) {
+          const sData = await sResp.json();
+          if (sData && Array.isArray(sData.users)) {
+            const matched = sData.users.find(u => _normalizeUserKey(u) === targetKey || (targetUser.id && u.id === targetUser.id));
+            if (matched && matched.is_private !== undefined) {
+              targetUser.is_private = Boolean(matched.is_private);
+              if (currentViewedUserData && _normalizeUserKey(currentViewedUserData) === targetKey) {
+                currentViewedUserData.is_private = targetUser.is_private;
+              }
+            }
+          }
+        }
+      } catch (e) { }
+    }
+
+    // If already requested, cancel request instead of following
+    if (_isFollowRequested(me.id, targetClean.id)) {
+      cancelFollowRequest(targetClean.id || targetKey);
+      return;
+    }
+
     // Instagram Private Account: Create follow request instead of immediate follow
     if (targetUser.is_private && !graph.following[meKey]?.some(u => _isUserMatch(u, targetClean))) {
       _createFollowRequest(meClean, targetClean);
@@ -1754,8 +1779,41 @@
             me.avatar = avatarEl.dataset.newAvatar;
           }
 
-          // 1. Update user_profile in localStorage
-          localStorage.setItem('user_profile', JSON.stringify(me));
+          // 1. Update in-memory ChatManager & localStorage keys
+          try {
+            if (window.ChatManager && typeof window.ChatManager.getCurrentUser === 'function') {
+              const cu = window.ChatManager.getCurrentUser();
+              if (cu && typeof cu === 'object') {
+                cu.name = me.name;
+                cu.username = me.username;
+                cu.category = me.category || '';
+                cu.bio = me.bio;
+                cu.avatar = me.avatar;
+                cu.is_private = Boolean(me.is_private);
+                cu.thought_note = me.thought_note;
+                cu.website = me.website;
+              }
+            }
+          } catch (e) { }
+          ['user_profile', 'buddy_user', 'buddy_auth_user'].forEach(k => {
+            try {
+              const raw = localStorage.getItem(k);
+              const obj = raw ? JSON.parse(raw) : { ...me };
+              if (obj && typeof obj === 'object') {
+                Object.assign(obj, {
+                  name: me.name,
+                  username: me.username,
+                  category: me.category || '',
+                  bio: me.bio,
+                  avatar: me.avatar,
+                  is_private: Boolean(me.is_private),
+                  thought_note: me.thought_note,
+                  website: me.website
+                });
+                localStorage.setItem(k, JSON.stringify(obj));
+              }
+            } catch (e) { }
+          });
 
           // 2. Update buddy-session in localStorage
           try {
@@ -1767,10 +1825,22 @@
               category: me.category || '',
               bio: me.bio,
               avatar: me.avatar,
-              is_private: me.is_private,
+              is_private: Boolean(me.is_private),
               thought_note: me.thought_note,
               website: me.website
             };
+            if (updatedSess.user && typeof updatedSess.user === 'object') {
+              Object.assign(updatedSess.user, {
+                name: me.name,
+                username: me.username,
+                category: me.category || '',
+                bio: me.bio,
+                avatar: me.avatar,
+                is_private: Boolean(me.is_private),
+                thought_note: me.thought_note,
+                website: me.website
+              });
+            }
             localStorage.setItem('buddy-session', JSON.stringify(updatedSess));
             if (window.AppState) window.AppState.currentUser = updatedSess;
             localStorage.setItem('buddy_user_privacy_' + me.id, me.is_private ? 'private' : 'public');
