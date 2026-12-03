@@ -2671,7 +2671,7 @@
           _saveUserHighlights(me.id, highlights);
 
           closeCreateHighlightModal();
-          _renderHighlights(me, true);
+          _renderHighlights(me, true, false);
 
           if (window.showToast) window.showToast(`✨ Highlight "${title}" added to your profile!`);
         }
@@ -2703,24 +2703,26 @@
             hl.cover = storyCopy.media_url || hl.cover || '✨';
           }
           _saveUserHighlights(me.id, highlights);
-          _renderHighlights(me, true);
+          _renderHighlights(me, true, false);
         }
 
         function createHighlightWithStory(title, story) {
+          if (!story) return;
           const me = _getCurrentUser();
+          const storyCopy = { ...story };
           const newHl = {
             id: 'hl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
             user_id: me.id,
             user_name: me.name,
-            title: title || 'Highlight',
-            cover: story.media_url || (story.type === 'text' ? '✨' : ''),
-            stories: [story],
+            title: title || 'Highlights',
+            cover: storyCopy.media_url || (storyCopy.type === 'text' ? '✨' : '✨'),
+            stories: [storyCopy],
             created_at: new Date().toISOString()
           };
           const highlights = _getUserHighlights(me.id);
           highlights.push(newHl);
           _saveUserHighlights(me.id, highlights);
-          _renderHighlights(me, true);
+          _renderHighlights(me, true, false);
         }
 
         function deleteHighlight(hlId) {
@@ -2728,7 +2730,7 @@
           let highlights = _getUserHighlights(me.id);
           highlights = highlights.filter(h => h.id !== hlId);
           _saveUserHighlights(me.id, highlights);
-          _renderHighlights(me, true);
+          _renderHighlights(me, true, false);
         }
 
         function removeStoryFromHighlight(hlId, storyId) {
@@ -2741,7 +2743,7 @@
             deleteHighlight(hlId);
           } else {
             _saveUserHighlights(me.id, highlights);
-            _renderHighlights(me, true);
+            _renderHighlights(me, true, false);
           }
         }
 
