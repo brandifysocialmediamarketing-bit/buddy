@@ -3312,12 +3312,13 @@
     if (activeTab === 'saved') _renderProfileView(currentViewedUserData || me);
   }
 
-  function openArchiveModal() {
+  function openArchiveModal(initialTab = 'stories') {
     const me = _getCurrentUser();
     const storiesArchive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
-      ? window.StoriesManager.getStoryArchive()
+      ? window.StoriesManager.getStoryArchive(me.id)
       : [];
-    const myPosts = _getPosts(me.id, me.username);
+    const myPosts = _getPosts(me.id, me.username).filter(p => p.post_kind === 'post' || (!p.post_kind && !p.is_reel && p.media_type !== 'video' && p.aspect_ratio !== '9 / 16'));
+    const activeArcTab = initialTab === 'posts' ? 'posts' : 'stories';
 
     let overlay = document.getElementById('insta-archive-overlay');
     if (!overlay) {
@@ -3330,47 +3331,53 @@
     }
 
     overlay.innerHTML = `
-      <div class="insta-social-sheet" style="max-width:540px;">
+      <div class="insta-social-sheet" style="max-width:560px;">
         <div class="isl-head">
           <button type="button" class="insta-nav-btn" onclick="document.getElementById('insta-archive-overlay').classList.add('hidden')">←</button>
           <span class="isl-head-title">Archive</span>
           <span style="width:28px;"></span>
         </div>
-        <div style="padding:14px; overflow-y:auto; max-height:75vh;">
-          <div style="font-size:13px; font-weight:700; color:rgba(255,255,255,0.7); margin-bottom:10px;">
-            Stories Archive (${storiesArchive.length})
-          </div>
-          ${storiesArchive.length > 0 ? `
-            <div class="insta-posts-3col" style="margin-bottom:20px;">
-              ${storiesArchive.map(s => `
-                <div class="insta-grid-cell" style="aspect-ratio:9/16; background:${s.bg_gradient || '#18181b'}; display:flex; align-items:center; justify-content:center; padding:8px; text-align:center; font-size:12px;">
-                  ${s.media_url ? `<img src="${s.media_url}" style="width:100%;height:100%;object-fit:cover;" />` : `<span>${_escapeHtml(s.text_content || 'Story')}</span>`}
-                </div>
-              `).join('')}
-            </div>
-          ` : `
-            <div style="padding:20px; text-align:center; color:rgba(255,255,255,0.5); font-size:13px; margin-bottom:16px; border:1px dashed rgba(255,255,255,0.12); border-radius:12px;">
-              Your past stories will appear here automatically.
-            </div>
-          `}
-          <div style="font-size:13px; font-weight:700; color:rgba(255,255,255,0.7); margin-bottom:10px;">
-            Posts Archive (${myPosts.length})
-          </div>
-          ${myPosts.length > 0 ? `
-            <div class="insta-posts-3col">
-              ${myPosts.map(p => `
-                <div class="insta-grid-cell" onclick="document.getElementById('insta-archive-overlay').classList.add('hidden'); ProfileManager.openPostDetail('${p.id}');">
-                  ${p.media_type === 'video'
-                    ? `<video src="${p.media_url}" preload="metadata" muted playsinline></video>`
-                    : `<img src="${p.media_url}" alt="Archived Post" />`}
-                </div>
-              `).join('')}
-            </div>
-          ` : `
-            <div style="padding:20px; text-align:center; color:rgba(255,255,255,0.5); font-size:13px; border:1px dashed rgba(255,255,255,0.12); border-radius:12px;">
-              No archived posts yet.
-            </div>
-          `}
+        <div class="isl-tabs-bar">
+          <button type="button" class="isl-tab ${activeArcTab === 'stories' ? 'active' : ''}" onclick="ProfileManager.openArchiveModal('stories')">
+            🕒 Stories (${storiesArchive.length})
+          </button>
+          <button type="button" class="isl-tab ${activeArcTab === 'posts' ? 'active' : ''}" onclick="ProfileManager.openArchiveModal('posts')">
+            🖼️ Posts (${myPosts.length})
+          </button>
+        </div>
+        <div style="padding:14px; overflow-y:auto; max-height:70vh;">
+          ${activeArcTab === 'stories' ? (
+            storiesArchive.length > 0 ? `
+              <div class="insta-posts-3col">
+                ${storiesArchive.map(s => `
+                  <div class="insta-grid-cell" style="aspect-ratio:9/16; background:${s.bg_gradient || '#18181b'}; display:flex; align-items:center; justify-content:center; padding:8px; text-align:center; font-size:12px; position:relative;">
+                    ${s.media_url ? (s.type === 'video' ? `<video src="${s.media_url}" muted playsinline style="width:100%;height:100%;object-fit:cover;"></video>` : `<img src="${s.media_url}" style="width:100%;height:100%;object-fit:cover;" />`) : `<span>${_escapeHtml(s.text_content || 'Story')}</span>`}
+                    <span style="position:absolute; bottom:6px; left:6px; font-size:10px; background:rgba(0,0,0,0.6); color:#fff; padding:2px 6px; border-radius:6px;">${s.created_at ? new Date(s.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `
+              <div style="padding:28px 16px; text-align:center; color:rgba(255,255,255,0.55); font-size:13px; border:1px dashed rgba(255,255,255,0.12); border-radius:12px;">
+                🕒 Your stories automatically move here after 24 hours.
+              </div>
+            `
+          ) : (
+            myPosts.length > 0 ? `
+              <div class="insta-posts-3col">
+                ${myPosts.map(p => `
+                  <div class="insta-grid-cell" onclick="document.getElementById('insta-archive-overlay').classList.add('hidden'); ProfileManager.openPostDetail('${p.id}');">
+                    ${p.media_type === 'video'
+                      ? `<video src="${p.media_url}" preload="metadata" muted playsinline></video>`
+                      : `<img src="${p.media_url}" alt="Archived Post" />`}
+                  </div>
+                `).join('')}
+              </div>
+            ` : `
+              <div style="padding:28px 16px; text-align:center; color:rgba(255,255,255,0.55); font-size:13px; border:1px dashed rgba(255,255,255,0.12); border-radius:12px;">
+                🖼️ No posts yet.
+              </div>
+            `
+          )}
         </div>
       </div>
     `;
