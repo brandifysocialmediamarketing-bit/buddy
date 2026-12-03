@@ -326,15 +326,9 @@
         }
         _saveSocialGraph(graph);
 
-        // Instantly update stats row in DOM if this profile is open
+        // Instantly update stats row & Follow/Follow Back button in DOM if this profile is open
         if (currentViewedUserData && _normalizeUserKey(currentViewedUserData) === canonicalKey) {
-          const statBoxes = document.querySelectorAll('.iph-stat-box');
-          if (statBoxes && statBoxes.length >= 3) {
-            const followersNum = statBoxes[1].querySelector('.iph-stat-num');
-            const followingNum = statBoxes[2].querySelector('.iph-stat-num');
-            if (followersNum) followersNum.textContent = serverFollowers.length;
-            if (followingNum) followingNum.textContent = serverFollowing.length;
-          }
+          _renderProfileView(currentViewedUserData, true);
         }
         _updateDomSocialStats(canonicalKey);
         if (currentSocialModalUserKey === canonicalKey && typeof _renderSocialListRowsOnly === 'function') {
@@ -3267,15 +3261,25 @@
     }
   }
 
+  function _syncMySocialOnBoot() {
+    const me = _getCurrentUser();
+    const meKey = _normalizeUserKey(me);
+    if (meKey && meKey !== 'user' && meKey !== 'current_user') {
+      _syncUserSocial(meKey);
+    }
+  }
+
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => {
         _bindLegacyInterceptor();
         _bindRealtimeFollowSync();
+        setTimeout(_syncMySocialOnBoot, 600);
       });
     } else {
       _bindLegacyInterceptor();
       _bindRealtimeFollowSync();
+      setTimeout(_syncMySocialOnBoot, 600);
     }
   }
 
