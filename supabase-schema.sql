@@ -424,6 +424,40 @@ create policy "Allow update user_posts" on public.user_posts for update using (t
 drop policy if exists "Allow delete user_posts" on public.user_posts;
 create policy "Allow delete user_posts" on public.user_posts for delete using (true);
 
+-- ========================================================
+-- 15. FOLLOW REQUESTS (Private Account Cross-Device Sync)
+-- ========================================================
+create table if not exists public.follow_requests (
+  id text primary key,
+  sender_key text not null,
+  target_key text not null,
+  status text default 'pending' check (status in ('pending', 'accepted', 'rejected')),
+  sender_data jsonb default '{}'::jsonb,
+  target_data jsonb default '{}'::jsonb,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  unique(sender_key, target_key)
+);
+
+create index if not exists idx_follow_requests_sender on public.follow_requests(sender_key);
+create index if not exists idx_follow_requests_target on public.follow_requests(target_key);
+
+alter table public.follow_requests enable row level security;
+
+drop policy if exists "Allow read follow_requests" on public.follow_requests;
+create policy "Allow read follow_requests" on public.follow_requests for select using (true);
+
+drop policy if exists "Allow insert follow_requests" on public.follow_requests;
+create policy "Allow insert follow_requests" on public.follow_requests for insert with check (true);
+
+drop policy if exists "Allow update follow_requests" on public.follow_requests;
+create policy "Allow update follow_requests" on public.follow_requests for update using (true);
+
+drop policy if exists "Allow delete follow_requests" on public.follow_requests;
+create policy "Allow delete follow_requests" on public.follow_requests for delete using (true);
+
+alter publication supabase_realtime add table public.follow_requests;
+
+
 
 
 
