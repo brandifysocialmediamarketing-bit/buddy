@@ -2797,9 +2797,66 @@
     // If no stories and isMe: open change photo action sheet!
     if (isMe) {
       openAvatarActionSheet();
+    } else if (currentViewedUserData && currentViewedUserData.avatar) {
+      openProfilePhotoViewer(currentViewedUserData);
     } else {
       if (window.showToast) window.showToast('No active stories right now');
     }
+  }
+
+  function viewMyStoryFromAvatar() {
+    closeAvatarActionSheet();
+    const me = _getCurrentUser();
+    let hasStories = false;
+    try {
+      const rawStories = localStorage.getItem('buddy_stories_store_v1');
+      if (rawStories) {
+        const list = JSON.parse(rawStories);
+        hasStories = list.some(s => s.user_id === me.id);
+      }
+    } catch (e) {}
+
+    if (hasStories && window.StoriesManager && typeof window.StoriesManager.openStoryViewer === 'function') {
+      window.StoriesManager.openStoryViewer(me.id);
+    } else {
+      if (window.showToast) window.showToast('No active story yet — tap Add to Story!');
+    }
+  }
+
+  function viewProfilePhotoFromAvatar() {
+    closeAvatarActionSheet();
+    const me = _getCurrentUser();
+    openProfilePhotoViewer(me);
+  }
+
+  function openProfilePhotoViewer(user) {
+    if (!user) return;
+    let viewer = document.getElementById('insta-avatar-lightbox');
+    if (!viewer) {
+      viewer = document.createElement('div');
+      viewer.id = 'insta-avatar-lightbox';
+      viewer.className = 'modal-overlay';
+      viewer.style.cssText = 'z-index:100105 !important; position:fixed !important; inset:0 !important; background:rgba(0,0,0,0.88) !important; backdrop-filter:blur(12px) !important; display:flex !important; align-items:center !important; justify-content:center !important;';
+      viewer.onclick = (e) => {
+        if (e.target === viewer || e.target.closest('#ial-close-btn')) {
+          viewer.classList.add('hidden');
+        }
+      };
+      document.body.appendChild(viewer);
+    }
+
+    const uname = (user.username || user.name || 'User').replace(/^@/, '');
+    const initial = (user.name || user.username || 'U').charAt(0).toUpperCase();
+    viewer.innerHTML = `
+      <div style="position:relative; display:flex; flex-direction:column; align-items:center; gap:16px; max-width:90vw;">
+        <button type="button" id="ial-close-btn" aria-label="Close" style="position:fixed; top:max(18px, env(safe-area-inset-top, 18px)); right:18px; width:38px; height:38px; border-radius:50%; background:rgba(255,255,255,0.14); color:#fff; font-size:18px; border:none; cursor:pointer;">✕</button>
+        <div style="width:min(76vw, 320px); height:min(76vw, 320px); border-radius:50%; overflow:hidden; border:3px solid rgba(255,255,255,0.2); background:${user.avatar_color || '#6366F1'}; display:flex; align-items:center; justify-content:center; font-size:96px; font-weight:800; color:#fff; box-shadow:0 24px 60px rgba(0,0,0,0.65);">
+          ${user.avatar ? `<img src="${user.avatar}" alt="${_escapeHtml(uname)}" style="width:100%; height:100%; object-fit:cover;" />` : initial}
+        </div>
+        <div style="color:#fff; font-size:15px; font-weight:700;">@${_escapeHtml(uname)}</div>
+      </div>
+    `;
+    viewer.classList.remove('hidden');
   }
 
   function openAvatarActionSheet() {
