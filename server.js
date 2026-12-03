@@ -1439,6 +1439,28 @@ function handleRequest(req, res) {
         };
 
         if (action === 'follow') {
+          // Enforce Private Account rule: cannot follow directly unless target is public OR request was accepted
+          const regUsers = loadRegisteredUsers();
+          const regTarget = regUsers.find(u => getCleanUserKey(u) === tKey || (payload.targetUser.id && u.id === payload.targetUser.id));
+          const targetIsPrivate = Boolean((regTarget && regTarget.is_private) || payload.targetUser.is_private);
+          if (targetIsPrivate) {
+            const reqList = loadFollowRequests();
+            const isAccepted = reqList.some(r =>
+              r.status === 'accepted' &&
+              getCleanUserKey(r.sender_key || r.sender_username || r.sender_id) === fKey &&
+              getCleanUserKey(r.target_key || r.target_username || r.target_id) === tKey
+            );
+            const alreadyFollowing = (graph.followers[tKey] || []).some(u => isUserMatch(u, fUserClean));
+            if (!isAccepted && !alreadyFollowing) {
+              res.writeHead(403, { 'Content-Type': 'application/json' });
+              return res.end(JSON.stringify({
+                success: false,
+                requiresRequest: true,
+                error: 'Account is private. Follow request must be accepted first.'
+              }));
+            }
+          }
+
           // Add targetUser to follower's following
           if (!graph.following[fKey].some(u => isUserMatch(u, tUserClean))) {
             graph.following[fKey].unshift(tUserClean);
