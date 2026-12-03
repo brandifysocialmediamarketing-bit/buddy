@@ -45,18 +45,22 @@ const StoriesManager = (() => {
     try {
       const key = 'buddy_story_archive_' + story.user_id;
       const existing = JSON.parse(localStorage.getItem(key) || '[]');
-      if (!existing.some(s => s.id === story.id)) {
+      const idx = existing.findIndex(s => s.id === story.id);
+      if (idx === -1) {
         existing.unshift(story);
-        localStorage.setItem(key, JSON.stringify(existing.slice(0, 100)));
+      } else {
+        existing[idx] = { ...existing[idx], ...story };
       }
+      localStorage.setItem(key, JSON.stringify(existing.slice(0, 100)));
     } catch (e) {}
   }
 
   function getStoryArchive(userId) {
     try {
-      const key = 'buddy_story_archive_' + userId;
+      const uid = userId || _getCurrentUser().id;
+      const key = 'buddy_story_archive_' + uid;
       let archive = JSON.parse(localStorage.getItem(key) || '[]');
-      const activeStories = _loadLocalStories().filter(s => s.user_id === userId);
+      const activeStories = _loadLocalStories().filter(s => s.user_id === uid);
       activeStories.forEach(s => {
         if (!archive.some(a => a.id === s.id)) archive.unshift(s);
       });
