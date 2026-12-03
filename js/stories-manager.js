@@ -943,18 +943,12 @@ const StoriesManager = (() => {
   // ── Highlight Management Actions ──
   function openHighlightViewer(highlight) {
     if (!highlight) return;
-    let stories = highlight.stories || [];
-    if (!stories || stories.length === 0) {
-      stories = [{
-        id: 'hl_slide_' + highlight.id,
-        user_id: highlight.user_id || 'user',
-        user_name: highlight.user_name || 'BUDDY',
-        type: highlight.cover && (highlight.cover.startsWith('http') || highlight.cover.startsWith('data:')) ? 'photo' : 'text',
-        media_url: highlight.cover || '',
-        text_content: `✨ ${highlight.title} ✨\n\nMemories saved in Highlights.`,
-        bg_gradient: 'linear-gradient(135deg, #f58529, #dd2a7b, #8134af)',
-        created_at: highlight.created_at || new Date().toISOString()
-      }];
+    const stories = Array.isArray(highlight.stories) ? highlight.stories.filter(Boolean) : [];
+    if (stories.length === 0) {
+      if (typeof window.showToast === 'function') {
+        window.showToast(`📂 "${highlight.title || 'Highlight'}" abhi empty hai — pehle isme story add karein.`);
+      }
+      return;
     }
 
     state.isHighlightViewer = true;
@@ -1036,8 +1030,9 @@ const StoriesManager = (() => {
 
   function addCurrentStoryToExistingHighlight(hlId) {
     if (!_storyForHighlight) return;
+    const storyCopy = { ..._storyForHighlight };
     if (window.ProfileManager && typeof window.ProfileManager.addStoryToHighlight === 'function') {
-      window.ProfileManager.addStoryToHighlight(hlId, _storyForHighlight);
+      window.ProfileManager.addStoryToHighlight(hlId, storyCopy);
     }
     closeAddToHighlightSheet();
     if (typeof window.showToast === 'function') window.showToast('💖 Added to Highlight!');

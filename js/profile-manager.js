@@ -2578,17 +2578,19 @@
         }
 
         function addStoryToHighlight(hlId, story) {
+          if (!hlId || !story) return;
           const me = _getCurrentUser();
           const highlights = _getUserHighlights(me.id);
           const hl = highlights.find(h => h.id === hlId);
           if (!hl) return;
 
-          hl.stories = hl.stories || [];
-          if (!hl.stories.some(s => s.id === story.id)) {
-            hl.stories.push(story);
+          const storyCopy = { ...story };
+          hl.stories = Array.isArray(hl.stories) ? hl.stories : [];
+          if (!hl.stories.some(s => s.id === storyCopy.id)) {
+            hl.stories.push(storyCopy);
           }
-          if (!hl.cover || hl.cover === '✨' || hl.cover.length < 5) {
-            hl.cover = story.media_url || '✨';
+          if (!hl.cover || (!hl.cover.startsWith('http') && !hl.cover.startsWith('data:'))) {
+            hl.cover = storyCopy.media_url || hl.cover || '✨';
           }
           _saveUserHighlights(me.id, highlights);
           _renderHighlights(me, true);
