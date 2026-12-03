@@ -11008,6 +11008,7 @@ body {
   margin: 0 !important;
   display: -webkit-box !important;
   -webkit-line-clamp: 2 !important;
+  line-clamp: 2 !important;
   -webkit-box-orient: vertical !important;
   overflow: hidden !important;
 }
@@ -12555,6 +12556,7 @@ body {
   margin-bottom: 8px !important;
   display: -webkit-box !important;
   -webkit-line-clamp: 3 !important;
+  line-clamp: 3 !important;
   -webkit-box-orient: vertical !important;
   overflow: hidden !important;
 }
@@ -17980,6 +17982,7 @@ body {
 .iph-bio-text.clamped {
   display: -webkit-box !important;
   -webkit-line-clamp: 3 !important;
+  line-clamp: 3 !important;
   -webkit-box-orient: vertical !important;
   overflow: hidden !important;
 }
@@ -18399,9 +18402,6 @@ body {
     max-width: 440px;
     height: 100%;
   }
-}
-  outline: none !important;
-  box-shadow: none !important;
 }
 
 /* Sidebar Header Containment - Never Overflows into Chat Area */
