@@ -808,30 +808,39 @@ const BuddySupabase = (() => {
     }
   }
 
-  // ── Real-Time Instagram Follow / Unfollow Broadcast + Postgres Changes ──
+  // ── Real-Time Instagram Follow / Unfollow / Follow Request Broadcast + Postgres Changes ──
   let socialFollowChannel = null;
+  let _followEventCallback = null;
+  let _followRequestEventCallback = null;
 
-  function subscribeToFollowEvents(onFollowEvent) {
+  function subscribeToFollowEvents(onFollowEvent, onFollowRequestEvent) {
     const c = getClient();
     if (!c) return null;
+    if (typeof onFollowEvent === 'function') _followEventCallback = onFollowEvent;
+    if (typeof onFollowRequestEvent === 'function') _followRequestEventCallback = onFollowRequestEvent;
     try {
       if (socialFollowChannel) {
-        try { socialFollowChannel.unsubscribe(); } catch (e) { }
+        return socialFollowChannel;
       }
       socialFollowChannel = c
         .channel('buddy-social-realtime', { config: { broadcast: { self: false } } })
         .on('broadcast', { event: 'follow-event' }, (msg) => {
-          if (onFollowEvent && msg && msg.payload) {
-            onFollowEvent(msg.payload);
+          if (_followEventCallback && msg && msg.payload) {
+            _followEventCallback(msg.payload);
+          }
+        })
+        .on('broadcast', { event: 'follow-request-event' }, (msg) => {
+          if (_followRequestEventCallback && msg && msg.payload) {
+            _followRequestEventCallback(msg.payload);
           }
         })
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'user_follows' },
           (payload) => {
-            if (!onFollowEvent || !payload) return;
+            if (!_followEventCallback || !payload) return;
             if (payload.eventType === 'INSERT' && payload.new) {
-              onFollowEvent({
+              _followEventCallback({
                 action: 'follow',
                 followerKey: payload.new.follower_key,
                 targetKey: payload.new.target_key,
@@ -839,7 +848,7 @@ const BuddySupabase = (() => {
                 targetUser: payload.new.target_data
               });
             } else if (payload.eventType === 'DELETE' && payload.old) {
-              onFollowEvent({
+              _followEventCallback({
                 action: 'unfollow',
                 followerKey: payload.old.follower_key,
                 targetKey: payload.old.target_key,
@@ -847,6 +856,28 @@ const BuddySupabase = (() => {
                 targetUser: payload.old.target_data
               });
             }
+          }
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'follow_requests' },
+          (payload) => {
+            if (!_followRequestEventCallback || !payload) return;
+            const row = payload.new || payload.old;
+            if (!row) return;
+            let action = 'create';
+            if (payload.eventType === 'DELETE') action = 'cancel';
+            else if (row.status === 'accepted') action = 'accept';
+            else if (row.status === 'rejected') action = 'reject';
+            _followRequestEventCallback({
+              action,
+              id: row.id,
+              senderKey: row.sender_key,
+              targetKey: row.target_key,
+              senderUser: row.sender_data,
+              targetUser: row.target_data,
+              created_at: row.created_at
+            });
           }
         )
         .subscribe();
@@ -862,7 +893,7 @@ const BuddySupabase = (() => {
     if (!c || !payload) return false;
     try {
       if (!socialFollowChannel) {
-        subscribeToFollowEvents(null);
+        subscribeToFollowEvents();
       }
       if (socialFollowChannel) {
         await socialFollowChannel.send({
@@ -874,6 +905,27 @@ const BuddySupabase = (() => {
       return true;
     } catch (err) {
       console.warn('[Supabase Realtime] broadcastFollowEvent error:', err);
+      return false;
+    }
+  }
+
+  async function broadcastFollowRequestEvent(payload) {
+    const c = getClient();
+    if (!c || !payload) return false;
+    try {
+      if (!socialFollowChannel) {
+        subscribeToFollowEvents();
+      }
+      if (socialFollowChannel) {
+        await socialFollowChannel.send({
+          type: 'broadcast',
+          event: 'follow-request-event',
+          payload
+        });
+      }
+      return true;
+    } catch (err) {
+      console.warn('[Supabase Realtime] broadcastFollowRequestEvent error:', err);
       return false;
     }
   }
@@ -909,6 +961,7 @@ const BuddySupabase = (() => {
     sendCallSignal,
     subscribeToFollowEvents,
     broadcastFollowEvent,
+    broadcastFollowRequestEvent,
     subscribeToAllMessages,
     deleteConversationMessages,
     deleteConversation,
