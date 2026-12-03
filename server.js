@@ -639,6 +639,29 @@ function saveSocialGraph(graph) {
   } catch (e) { }
 }
 
+// ── FOLLOW REQUESTS PERSISTENCE (Private Accounts) ──
+const FOLLOW_REQUESTS_FILE = process.env.VERCEL
+  ? path.join('/tmp', 'follow-requests.json')
+  : path.join(ROOT, 'data', 'follow-requests.json');
+
+function loadFollowRequests() {
+  try {
+    if (fs.existsSync(FOLLOW_REQUESTS_FILE)) {
+      const data = JSON.parse(fs.readFileSync(FOLLOW_REQUESTS_FILE, 'utf8') || '[]');
+      if (Array.isArray(data)) return data;
+    }
+  } catch (e) { }
+  return [];
+}
+
+function saveFollowRequests(list) {
+  try {
+    const dir = path.dirname(FOLLOW_REQUESTS_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(FOLLOW_REQUESTS_FILE, JSON.stringify(list, null, 2), 'utf8');
+  } catch (e) { }
+}
+
 // ── USER POSTS PERSISTENCE ──
 const POSTS_FILE = path.join(ROOT, 'data', 'posts.json');
 function loadPosts() {
@@ -1482,6 +1505,255 @@ function handleRequest(req, res) {
         return res.end(JSON.stringify({ success: false, error: socialErr.message }));
       }
     });
+    return;
+  }
+
+  // ── FOLLOW REQUESTS API: Create / Cancel / Accept / Reject (POST /api/users/follow-request) ──
+  if (reqPath === '/api/users/follow-request') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    getRequestBody(req, async (err, payload) => {
+      try {
+        if (err || !payload || !payload.senderUser || !payload.targetUser) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Invalid follow request payload' }));
+        }
+        const sKey = getCleanUserKey(payload.senderUser);
+        const tKey = getCleanUserKey(payload.targetUser);
+        const action = payload.action || 'create';
+        if (!sKey || !tKey) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Missing user key' }));
+        }
+
+        const senderClean = {
+          id: payload.senderUser.id || sKey,
+          name: payload.senderUser.name || sKey,
+          username: (payload.senderUser.username || sKey).replace(/^@/, ''),
+          avatar: payload.senderUser.avatar || '',
+          avatar_color: payload.senderUser.avatar_color || '#6366F1',
+          is_verified: !!payload.senderUser.is_verified
+        };
+        const targetClean = {
+          id: payload.targetUser.id || tKey,
+          name: payload.targetUser.name || tKey,
+          username: (payload.targetUser.username || tKey).replace(/^@/, ''),
+          avatar: payload.targetUser.avatar || '',
+          avatar_color: payload.targetUser.avatar_color || '#6366F1',
+          is_verified: !!payload.targetUser.is_verified
+        };
+
+        let list = loadFollowRequests();
+        let reqRecord = list.find(r => getCleanUserKey(r.sender_key || r.sender_username || r.sender_id) === sKey && getCleanUserKey(r.target_key || r.target_username || r.target_id) === tKey);
+
+        if (action === 'create') {
+          if (reqRecord) {
+            reqRecord.status = 'pending';
+            reqRecord.sender_data = senderClean;
+            reqRecord.target_data = targetClean;
+            reqRecord.created_at = new Date().toISOString();
+          } else {
+            reqRecord = {
+              id: 'freq_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+              sender_key: sKey,
+              target_key: tKey,
+              sender_id: senderClean.id,
+              sender_username: senderClean.username,
+              sender_name: senderClean.name,
+              sender_avatar: senderClean.avatar,
+              sender_color: senderClean.avatar_color,
+              target_id: targetClean.id,
+              target_username: targetClean.username,
+              target_name: targetClean.name,
+              sender_data: senderClean,
+              target_data: targetClean,
+              status: 'pending',
+              created_at: new Date().toISOString()
+            };
+            list.unshift(reqRecord);
+          }
+        } else if (action === 'cancel') {
+          list = list.filter(r => !(getCleanUserKey(r.sender_key || r.sender_username || r.sender_id) === sKey && getCleanUserKey(r.target_key || r.target_username || r.target_id) === tKey));
+        } else if (action === 'accept' || action === 'reject') {
+          if (reqRecord) {
+            reqRecord.status = action === 'accept' ? 'accepted' : 'rejected';
+          }
+          if (action === 'accept') {
+            const graph = loadSocialGraph();
+            graph.following[sKey] = graph.following[sKey] || [];
+            graph.followers[tKey] = graph.followers[tKey] || [];
+            if (!graph.following[sKey].some(u => isUserMatch(u, targetClean))) graph.following[sKey].unshift({ ...targetClean, followed_at: Date.now() });
+            if (!graph.followers[tKey].some(u => isUserMatch(u, senderClean))) graph.followers[tKey].unshift({ ...senderClean, followed_at: Date.now() });
+            saveSocialGraph(graph);
+          }
+        }
+        saveFollowRequests(list);
+
+        let supabaseSynced = false;
+        try {
+          if (action === 'create') {
+            const sbRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/follow_requests?on_conflict=sender_key,target_key`, {
+              method: 'POST',
+              headers: {
+                'apikey': SUPABASE_CONFIG.anonKey,
+                'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'resolution=merge-duplicates,return=minimal'
+              },
+              body: JSON.stringify({
+                id: reqRecord.id,
+                sender_key: sKey,
+                target_key: tKey,
+                status: 'pending',
+                sender_data: senderClean,
+                target_data: targetClean
+              }),
+              signal: AbortSignal.timeout(4000)
+            });
+            supabaseSynced = sbRes.ok;
+          } else if (action === 'cancel') {
+            const sbRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/follow_requests?sender_key=eq.${encodeURIComponent(sKey)}&target_key=eq.${encodeURIComponent(tKey)}`, {
+              method: 'DELETE',
+              headers: { 'apikey': SUPABASE_CONFIG.anonKey, 'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}` },
+              signal: AbortSignal.timeout(4000)
+            });
+            supabaseSynced = sbRes.ok;
+          } else if (action === 'accept' || action === 'reject') {
+            const newStatus = action === 'accept' ? 'accepted' : 'rejected';
+            const sbRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/follow_requests?sender_key=eq.${encodeURIComponent(sKey)}&target_key=eq.${encodeURIComponent(tKey)}`, {
+              method: 'PATCH',
+              headers: {
+                'apikey': SUPABASE_CONFIG.anonKey,
+                'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=minimal'
+              },
+              body: JSON.stringify({ status: newStatus }),
+              signal: AbortSignal.timeout(4000)
+            });
+            supabaseSynced = sbRes.ok;
+            if (action === 'accept') {
+              await fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_follows?on_conflict=follower_key,target_key`, {
+                method: 'POST',
+                headers: {
+                  'apikey': SUPABASE_CONFIG.anonKey,
+                  'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
+                  'Content-Type': 'application/json',
+                  'Prefer': 'resolution=merge-duplicates,return=minimal'
+                },
+                body: JSON.stringify({
+                  follower_key: sKey,
+                  target_key: tKey,
+                  follower_data: senderClean,
+                  target_data: targetClean
+                }),
+                signal: AbortSignal.timeout(4000)
+              }).catch(() => {});
+            }
+          }
+        } catch (e) { }
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: true, supabaseSynced, action, request: reqRecord || null }));
+      } catch (e) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: e.message }));
+      }
+    });
+    return;
+  }
+
+  // ── GET FOLLOW REQUESTS FOR USER (GET /api/users/follow-requests?user=...) ──
+  if (reqPath === '/api/users/follow-requests') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    const rawParam = (parsedUrl.searchParams.get('user') || parsedUrl.searchParams.get('userId') || parsedUrl.searchParams.get('username') || '').trim();
+    const userKey = getCleanUserKey(rawParam);
+    const localList = loadFollowRequests();
+
+    let incoming = localList.filter(r => r.status === 'pending' && getCleanUserKey(r.target_key || r.target_username || r.target_id) === userKey);
+    let outgoing = localList.filter(r => r.status === 'pending' && getCleanUserKey(r.sender_key || r.sender_username || r.sender_id) === userKey);
+    let supabaseSynced = false;
+
+    (async () => {
+      try {
+        if (userKey) {
+          const [inRes, outRes] = await Promise.all([
+            fetch(`${SUPABASE_CONFIG.url}/rest/v1/follow_requests?target_key=eq.${encodeURIComponent(userKey)}&status=eq.pending&select=*`, {
+              headers: { 'apikey': SUPABASE_CONFIG.anonKey, 'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}` },
+              signal: AbortSignal.timeout(3000)
+            }),
+            fetch(`${SUPABASE_CONFIG.url}/rest/v1/follow_requests?sender_key=eq.${encodeURIComponent(userKey)}&status=eq.pending&select=*`, {
+              headers: { 'apikey': SUPABASE_CONFIG.anonKey, 'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}` },
+              signal: AbortSignal.timeout(3000)
+            })
+          ]);
+          if (inRes.ok) {
+            supabaseSynced = true;
+            const rows = await inRes.json();
+            if (Array.isArray(rows)) {
+              rows.forEach(row => {
+                const sData = row.sender_data || {};
+                const tData = row.target_data || {};
+                const formatted = {
+                  id: row.id,
+                  sender_key: row.sender_key,
+                  target_key: row.target_key,
+                  sender_id: sData.id || row.sender_key,
+                  sender_username: sData.username || row.sender_key,
+                  sender_name: sData.name || row.sender_key,
+                  sender_avatar: sData.avatar || '',
+                  sender_color: sData.avatar_color || '#6366F1',
+                  target_id: tData.id || row.target_key,
+                  target_username: tData.username || row.target_key,
+                  target_name: tData.name || row.target_key,
+                  status: row.status,
+                  created_at: row.created_at
+                };
+                if (!incoming.some(x => getCleanUserKey(x.sender_key || x.sender_username || x.sender_id) === row.sender_key)) {
+                  incoming.push(formatted);
+                }
+              });
+            }
+          }
+          if (outRes.ok) {
+            const rows = await outRes.json();
+            if (Array.isArray(rows)) {
+              rows.forEach(row => {
+                const sData = row.sender_data || {};
+                const tData = row.target_data || {};
+                const formatted = {
+                  id: row.id,
+                  sender_key: row.sender_key,
+                  target_key: row.target_key,
+                  sender_id: sData.id || row.sender_key,
+                  sender_username: sData.username || row.sender_key,
+                  sender_name: sData.name || row.sender_key,
+                  sender_avatar: sData.avatar || '',
+                  sender_color: sData.avatar_color || '#6366F1',
+                  target_id: tData.id || row.target_key,
+                  target_username: tData.username || row.target_key,
+                  target_name: tData.name || row.target_key,
+                  status: row.status,
+                  created_at: row.created_at
+                };
+                if (!outgoing.some(x => getCleanUserKey(x.target_key || x.target_username || x.target_id) === row.target_key)) {
+                  outgoing.push(formatted);
+                }
+              });
+            }
+          }
+        }
+      } catch (e) { }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, supabaseSynced, userKey, incoming, outgoing }));
+    })();
     return;
   }
 
