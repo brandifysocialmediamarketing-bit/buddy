@@ -996,7 +996,7 @@ const StoriesManager = (() => {
           </div>
         `).join('')}
       </div>
-      <div id="ia-new-hl-form-container" class="hidden">
+      <div id="ia-new-hl-form-container" class="${highlights.length === 0 ? '' : 'hidden'}">
         <form class="ia-new-form" onsubmit="event.preventDefault(); StoriesManager.submitNewHighlightFromStory();">
           <input type="text" id="ia-new-hl-title" placeholder="Highlight Name (e.g. Vibes)" maxlength="20" autocomplete="off" />
           <button type="submit" class="ia-btn-add">Add</button>
@@ -1014,6 +1014,9 @@ const StoriesManager = (() => {
 
     overlay.classList.remove('hidden');
     overlay.style.display = 'flex';
+    if (highlights.length === 0) {
+      setTimeout(() => document.getElementById('ia-new-hl-title')?.focus(), 120);
+    }
   }
 
   function closeAddToHighlightSheet() {
@@ -1042,10 +1045,15 @@ const StoriesManager = (() => {
     if (!_storyForHighlight) return;
     const input = document.getElementById('ia-new-hl-title');
     const title = input ? input.value.trim() : '';
-    if (!title) return;
+    if (!title) {
+      if (typeof window.showToast === 'function') window.showToast('Please enter a Highlight name');
+      if (input) input.focus();
+      return;
+    }
 
+    const storyCopy = { ..._storyForHighlight };
     if (window.ProfileManager && typeof window.ProfileManager.createHighlightWithStory === 'function') {
-      window.ProfileManager.createHighlightWithStory(title, _storyForHighlight);
+      window.ProfileManager.createHighlightWithStory(title, storyCopy);
     }
     closeAddToHighlightSheet();
     if (typeof window.showToast === 'function') window.showToast(`✨ Highlight "${title}" created!`);
