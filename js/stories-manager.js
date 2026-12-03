@@ -981,6 +981,12 @@ const StoriesManager = (() => {
       ? window.ProfileManager.getUserHighlights(me.id)
       : JSON.parse(localStorage.getItem('buddy_highlights_' + me.id) || '[]');
 
+    const previewThumb = _storyForHighlight.media_url
+      ? (_storyForHighlight.type === 'video'
+          ? `<video src="${_storyForHighlight.media_url}" muted playsinline style="width:42px;height:42px;border-radius:10px;object-fit:cover;flex-shrink:0;"></video>`
+          : `<img src="${_storyForHighlight.media_url}" alt="Story" style="width:42px;height:42px;border-radius:10px;object-fit:cover;flex-shrink:0;" />`)
+      : `<div style="width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;background:${_storyForHighlight.bg_gradient || 'linear-gradient(135deg,#f43f5e,#f59e0b)'};">✨</div>`;
+
     body.innerHTML = `
       <div class="ia-hl-rail">
         <div class="ia-hl-item" id="ia-btn-new-hl" title="Create New Highlight">
@@ -998,8 +1004,9 @@ const StoriesManager = (() => {
       </div>
       <div id="ia-new-hl-form-container" class="${highlights.length === 0 ? '' : 'hidden'}">
         <form class="ia-new-form" onsubmit="event.preventDefault(); StoriesManager.submitNewHighlightFromStory();">
-          <input type="text" id="ia-new-hl-title" placeholder="Highlight Name (e.g. Vibes)" maxlength="20" autocomplete="off" />
-          <button type="submit" class="ia-btn-add">Add</button>
+          ${previewThumb}
+          <input type="text" id="ia-new-hl-title" placeholder="Highlights" maxlength="20" autocomplete="off" />
+          <button type="submit" class="ia-btn-add" onclick="event.preventDefault(); StoriesManager.submitNewHighlightFromStory();">Add</button>
         </form>
       </div>
     `;
