@@ -2449,6 +2449,8 @@
         }
 
         // ── Instagram Story Highlights System ──
+        const _highlightsMemoryCache = {};
+
         function _getUserHighlights(userId) {
           if (!userId) return [];
           try {
@@ -2459,18 +2461,23 @@
               if (Array.isArray(parsed)) {
                 const cleaned = parsed.filter(h => h && !(String(h.id || '').startsWith('hl_starters_') && (!h.stories || h.stories.length === 0)));
                 if (cleaned.length !== parsed.length) {
-                  localStorage.setItem(key, JSON.stringify(cleaned));
+                  try { localStorage.setItem(key, JSON.stringify(cleaned)); } catch (e) {}
                 }
+                _highlightsMemoryCache[userId] = cleaned;
                 return cleaned;
               }
             }
+            if (Array.isArray(_highlightsMemoryCache[userId])) {
+              return _highlightsMemoryCache[userId];
+            }
             return [];
           } catch (e) {
-            return [];
+            return Array.isArray(_highlightsMemoryCache[userId]) ? _highlightsMemoryCache[userId] : [];
           }
         }
 
         function _saveUserHighlights(userId, list) {
+          _highlightsMemoryCache[userId] = list;
           try {
             localStorage.setItem('buddy_highlights_' + userId, JSON.stringify(list));
           } catch (e) { }
@@ -2503,7 +2510,8 @@
               const age = now - new Date(s.created_at || 0).getTime();
               if (age > 24 * 60 * 60 * 1000) return;
               const sUname = (s.user_username || s.user_name || '').replace(/^@/, '').toLowerCase();
-              if (s.user_id === meId || (meUname && sUname === meUname)) {
+              const meName = (me.name || '').toLowerCase();
+              if (s.user_id === meId || s.user_id === 'current_user' || (meUname && sUname === meUname) || (meName && sUname === meName)) {
                 if (!seenIds.has(s.id)) {
                   seenIds.add(s.id);
                   candidates.push(s);
