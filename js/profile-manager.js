@@ -745,16 +745,23 @@
       if (!resp.ok) return;
       const data = await resp.json();
       if (data && data.success && Array.isArray(data.highlights)) {
+        const me = _getCurrentUser();
+        const isMeNow = Boolean(user.id === me.id || _normalizeUserKey(user) === _normalizeUserKey(me));
         const uid = user.id || key;
-        const localList = _getUserHighlights(uid);
+        const localList = _getUserHighlights(uid, user.username);
         const serverList = data.highlights.filter(h => h && !(String(h.id || '').startsWith('hl_starters_') && (!h.stories || h.stories.length === 0)));
-        if (serverList.length > 0 || localList.length === 0) {
-          localStorage.setItem('buddy_highlights_' + uid, JSON.stringify(serverList));
+        if (serverList.length > 0) {
+          const merged = [...localList];
+          serverList.forEach(sh => {
+            if (!merged.some(lh => lh.id === sh.id)) merged.push(sh);
+          });
+          try { localStorage.setItem('buddy_highlights_' + uid, JSON.stringify(merged)); } catch (e) {}
+          _highlightsMemoryCache[uid] = merged;
           if (currentViewedUserData && (_normalizeUserKey(currentViewedUserData) === _normalizeUserKey(user) || currentViewedUserData.id === user.id)) {
-            const me = _getCurrentUser();
-            const isMeNow = Boolean(user.id === me.id || _normalizeUserKey(user) === _normalizeUserKey(me));
             _renderHighlights(user, isMeNow, false);
           }
+        } else if (isMeNow && localList.length > 0) {
+          _saveUserHighlights(uid, localList);
         }
       }
     } catch (e) { }
@@ -778,7 +785,7 @@
       _syncUserHighlights(user);
     }
 
-    const highlights = _getUserHighlights(user.id);
+    const highlights = _getUserHighlights(user.id, user.username);
     if (!isMe && highlights.length === 0) {
       rail.style.display = 'none';
       return;
@@ -2451,21 +2458,45 @@
         // ── Instagram Story Highlights System ──
         const _highlightsMemoryCache = {};
 
-        function _getUserHighlights(userId) {
-          if (!userId) return [];
+        function _getUserHighlights(userId, username) {
+          if (!userId && !username) return [];
           try {
-            const key = 'buddy_highlights_' + userId;
-            const saved = localStorage.getItem(key);
-            if (saved) {
-              const parsed = JSON.parse(saved);
-              if (Array.isArray(parsed)) {
-                const cleaned = parsed.filter(h => h && !(String(h.id || '').startsWith('hl_starters_') && (!h.stories || h.stories.length === 0)));
-                if (cleaned.length !== parsed.length) {
-                  try { localStorage.setItem(key, JSON.stringify(cleaned)); } catch (e) {}
+            const me = _getCurrentUser();
+            const cleanUname = (username || (userId === me.id ? me.username : '') || '').replace(/^@/, '').toLowerCase().trim();
+            const isMe = Boolean(userId === me.id || (cleanUname && cleanUname === _normalizeUserKey(me)));
+            const candidateKeys = [];
+            if (userId) candidateKeys.push('buddy_highlights_' + userId);
+            if (cleanUname) candidateKeys.push('buddy_highlights_' + cleanUname);
+            if (cleanUname) candidateKeys.push('buddy_highlights_usr_' + cleanUname);
+            if (isMe) {
+              candidateKeys.push('buddy_highlights_current_user', 'buddy_highlights_guest', 'buddy_highlights_undefined');
+            }
+
+            const merged = [];
+            const seenIds = new Set();
+            [...new Set(candidateKeys)].forEach(k => {
+              try {
+                const raw = localStorage.getItem(k);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) {
+                  parsed.forEach(h => {
+                    if (!h || !h.id) return;
+                    if (String(h.id).startsWith('hl_starters_') && (!h.stories || h.stories.length === 0)) return;
+                    if (!seenIds.has(h.id)) {
+                      seenIds.add(h.id);
+                      merged.push(h);
+                    }
+                  });
                 }
-                _highlightsMemoryCache[userId] = cleaned;
-                return cleaned;
-              }
+              } catch (e) { }
+            });
+
+            if (merged.length > 0) {
+              const primaryKey = 'buddy_highlights_' + (userId || cleanUname);
+              try { localStorage.setItem(primaryKey, JSON.stringify(merged)); } catch (e) { }
+              _highlightsMemoryCache[userId || cleanUname] = merged;
+              return merged;
             }
             if (Array.isArray(_highlightsMemoryCache[userId])) {
               return _highlightsMemoryCache[userId];
@@ -3643,23 +3674,24 @@
   function _syncMySocialOnBoot() {
     const me = _getCurrentUser();
     const meKey = _normalizeUserKey(me);
-    if (meKey && meKey !== 'user' && meKey !== 'current_user') {
+    if (meKey && meKey !== 'user' && meKey !== 'current_user' && meKey !== 'guest') {
       _syncUserSocial(meKey);
       syncFollowRequests();
     }
   }
 
   if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => {
-        _bindLegacyInterceptor();
-        _bindRealtimeFollowSync();
-        setTimeout(_syncMySocialOnBoot, 600);
-      });
-    } else {
+    const startSync = () => {
       _bindLegacyInterceptor();
       _bindRealtimeFollowSync();
       setTimeout(_syncMySocialOnBoot, 600);
+      setTimeout(_syncMySocialOnBoot, 2500);
+      setInterval(_syncMySocialOnBoot, 12000);
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startSync);
+    } else {
+      startSync();
     }
   }
 
