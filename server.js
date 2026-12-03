@@ -662,6 +662,29 @@ function saveFollowRequests(list) {
   } catch (e) { }
 }
 
+// ── STORY HIGHLIGHTS PERSISTENCE ──
+const HIGHLIGHTS_FILE = process.env.VERCEL
+  ? path.join('/tmp', 'highlights.json')
+  : path.join(ROOT, 'data', 'highlights.json');
+
+function loadHighlightsStore() {
+  try {
+    if (fs.existsSync(HIGHLIGHTS_FILE)) {
+      const data = JSON.parse(fs.readFileSync(HIGHLIGHTS_FILE, 'utf8') || '{}');
+      if (data && typeof data === 'object') return data;
+    }
+  } catch (e) { }
+  return {};
+}
+
+function saveHighlightsStore(store) {
+  try {
+    const dir = path.dirname(HIGHLIGHTS_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(HIGHLIGHTS_FILE, JSON.stringify(store, null, 2), 'utf8');
+  } catch (e) { }
+}
+
 // ── USER POSTS PERSISTENCE ──
 const POSTS_FILE = path.join(ROOT, 'data', 'posts.json');
 function loadPosts() {
@@ -1754,6 +1777,45 @@ function handleRequest(req, res) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: true, supabaseSynced, userKey, incoming, outgoing }));
     })();
+    return;
+  }
+
+  // ── STORY HIGHLIGHTS API (GET / POST /api/users/highlights) ──
+  if (reqPath === '/api/users/highlights') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    if (req.method === 'GET') {
+      const rawParam = (parsedUrl.searchParams.get('user') || parsedUrl.searchParams.get('userId') || '').trim();
+      const userKey = getCleanUserKey(rawParam);
+      const store = loadHighlightsStore();
+      const list = store[userKey] || store[rawParam] || [];
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ success: true, userKey, highlights: Array.isArray(list) ? list : [] }));
+    }
+
+    getRequestBody(req, (err, payload) => {
+      try {
+        if (err || !payload || !payload.userId) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Invalid highlights payload' }));
+        }
+        const userKey = getCleanUserKey(payload.username || payload.userId);
+        const store = loadHighlightsStore();
+        store[userKey] = Array.isArray(payload.highlights) ? payload.highlights : [];
+        if (payload.userId && payload.userId !== userKey) {
+          store[payload.userId] = store[userKey];
+        }
+        saveHighlightsStore(store);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: true, userKey, highlights: store[userKey] }));
+      } catch (e) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: e.message }));
+      }
+    });
     return;
   }
 
