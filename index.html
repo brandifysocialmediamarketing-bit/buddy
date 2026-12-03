@@ -23,6 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
     rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=258" />
   <link rel="stylesheet" href="css/style.css?v=263" />
   <script src="js/adaptive-engine.js?v=240"></script>
   <script>
@@ -266,42 +267,43 @@
         </div>
         <div class="sidebar-actions">
           <button class="icon-btn" id="theme-toggle-btn" title="Toggle theme" aria-label="Toggle theme">
-              <svg class="sun-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2">
-                <circle cx="12" cy="12" r="5" />
-                <line x1="12" y1="1" x2="12" y2="3" />
-                <line x1="12" y1="21" x2="12" y2="23" />
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                <line x1="1" y1="12" x2="3" y2="12" />
-                <line x1="21" y1="12" x2="23" y2="12" />
-                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-              </svg>
-              <svg class="moon-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2">
-                <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
-              </svg>
-            </button>
-            <!-- Instagram Style Activity & Friend Requests Heart Button -->
-            <button class="icon-btn activity-hub-btn" id="btn-activity-hub" onclick="ActivityManager.openActivityHub()"
-              title="Activity & Friend Requests (Instagram Style)" aria-label="Activity" style="position:relative;">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path
-                  d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
-              </svg>
-              <span class="activity-badge-dot hidden" id="activity-badge-dot"></span>
-            </button>
-            <button class="icon-btn new-chat-fab" id="new-chat-btn" title="New Chat" aria-label="New chat">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-            </button>
-            <button class="user-avatar-btn" id="profile-open-btn" aria-label="Profile" style="position:relative;" onclick="if(window.ProfileManager)ProfileManager.openMyProfile();">
-              <span id="sidebar-user-initials">U</span>
-              <span id="sidebar-user-verified-badge" style="position:absolute; bottom:-3px; right:-3px;"></span>
-            </button>
+            <svg class="sun-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <circle cx="12" cy="12" r="5" />
+              <line x1="12" y1="1" x2="12" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="23" />
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+              <line x1="1" y1="12" x2="3" y2="12" />
+              <line x1="21" y1="12" x2="23" y2="12" />
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+            </svg>
+            <svg class="moon-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+            </svg>
+          </button>
+          <!-- Instagram Style Activity & Friend Requests Heart Button -->
+          <button class="icon-btn activity-hub-btn" id="btn-activity-hub" onclick="ActivityManager.openActivityHub()"
+            title="Activity & Friend Requests (Instagram Style)" aria-label="Activity" style="position:relative;">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path
+                d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
+            </svg>
+            <span class="activity-badge-dot hidden" id="activity-badge-dot"></span>
+          </button>
+          <button class="icon-btn new-chat-fab" id="new-chat-btn" title="New Chat" aria-label="New chat">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+          </button>
+          <button class="user-avatar-btn" id="profile-open-btn" aria-label="Profile" style="position:relative;"
+            onclick="if(window.ProfileManager)ProfileManager.openMyProfile();">
+            <span id="sidebar-user-initials">U</span>
+            <span id="sidebar-user-verified-badge" style="position:absolute; bottom:-3px; right:-3px;"></span>
+          </button>
         </div>
       </header>
 
@@ -353,8 +355,8 @@
       <div class="tapes-view-container hidden" id="tapes-hub-view">
         <div class="tapes-top-controls">
           <div style="display:flex; align-items:center; gap:8px;">
-            <button type="button" class="tapes-ctrl-btn tapes-back-btn" id="tapes-back-to-chats-btn" title="Back to Chats"
-              onclick="if(window.switchToChatsTab)window.switchToChatsTab();">
+            <button type="button" class="tapes-ctrl-btn tapes-back-btn" id="tapes-back-to-chats-btn"
+              title="Back to Chats" onclick="if(window.switchToChatsTab)window.switchToChatsTab();">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                 <polyline points="15 18 9 12 15 6"></polyline>
               </svg>
@@ -878,7 +880,8 @@
 
 
   <!-- LEGACY PROFILE MODAL (PREVENTED FROM SHOWING - PERMANENTLY FORWARDED TO INSTAGRAM PROFILE) -->
-  <div class="modal-overlay hidden" id="profile-overlay" style="display:none !important; visibility:hidden !important; pointer-events:none !important;" aria-hidden="true">
+  <div class="modal-overlay hidden" id="profile-overlay"
+    style="display:none !important; visibility:hidden !important; pointer-events:none !important;" aria-hidden="true">
     <div class="modal-sheet" style="display:none !important;">
       <div class="modal-handle"></div>
       <div class="modal-head">
@@ -1824,30 +1827,47 @@
         <div class="wallpaper-adjust-panel">
           <!-- Live Interactive Drag-to-Position Preview -->
           <div style="margin-bottom:12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:6px;">
+            <div
+              style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:6px;">
               <span>✋ Drag Image to Adjust Position</span>
               <div style="display:flex; gap:6px;">
-                <button type="button" class="btn-secondary wp-fit-btn active" data-fit="cover" style="padding:2px 8px; font-size:11px;">Fill</button>
-                <button type="button" class="btn-secondary wp-fit-btn" data-fit="contain" style="padding:2px 8px; font-size:11px;">Fit Full</button>
+                <button type="button" class="btn-secondary wp-fit-btn active" data-fit="cover"
+                  style="padding:2px 8px; font-size:11px;">Fill</button>
+                <button type="button" class="btn-secondary wp-fit-btn" data-fit="contain"
+                  style="padding:2px 8px; font-size:11px;">Fit Full</button>
               </div>
             </div>
-            <div id="wp-live-preview" style="position:relative; width:100%; height:150px; border-radius:14px; overflow:hidden; border:1px solid var(--border); cursor:grab; touch-action:none; background:#0d0f18;">
-              <div id="wp-live-preview-img" style="position:absolute; inset:0; background-repeat:no-repeat; background-size:cover; background-position:50% 50%; transition:none;"></div>
-              <div id="wp-live-preview-dim" style="position:absolute; inset:0; background:rgba(0,0,0,0.35); pointer-events:none;"></div>
-              <div style="position:relative; z-index:2; padding:10px 12px; display:flex; flex-direction:column; gap:6px; pointer-events:none;">
-                <div style="align-self:flex-start; background:rgba(30,32,48,0.88); color:#fff; padding:6px 10px; border-radius:12px 12px 12px 4px; font-size:11px;">Hey! ✨</div>
-                <div style="align-self:flex-end; background:var(--primary); color:#fff; padding:6px 10px; border-radius:12px 12px 4px 12px; font-size:11px;">Looking great! 🔥</div>
+            <div id="wp-live-preview"
+              style="position:relative; width:100%; height:150px; border-radius:14px; overflow:hidden; border:1px solid var(--border); cursor:grab; touch-action:none; background:#0d0f18;">
+              <div id="wp-live-preview-img"
+                style="position:absolute; inset:0; background-repeat:no-repeat; background-size:cover; background-position:50% 50%; transition:none;">
+              </div>
+              <div id="wp-live-preview-dim"
+                style="position:absolute; inset:0; background:rgba(0,0,0,0.35); pointer-events:none;"></div>
+              <div
+                style="position:relative; z-index:2; padding:10px 12px; display:flex; flex-direction:column; gap:6px; pointer-events:none;">
+                <div
+                  style="align-self:flex-start; background:rgba(30,32,48,0.88); color:#fff; padding:6px 10px; border-radius:12px 12px 12px 4px; font-size:11px;">
+                  Hey! ✨</div>
+                <div
+                  style="align-self:flex-end; background:var(--primary); color:#fff; padding:6px 10px; border-radius:12px 12px 4px 12px; font-size:11px;">
+                  Looking great! 🔥</div>
               </div>
             </div>
           </div>
 
           <!-- Quick Position Presets -->
           <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
-            <button type="button" class="btn-secondary pos-btn" data-pos="50% 0%" style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">⬆️ Top</button>
-            <button type="button" class="btn-secondary pos-btn" data-pos="50% 50%" style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">⏺️ Center</button>
-            <button type="button" class="btn-secondary pos-btn" data-pos="50% 100%" style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">⬇️ Bottom</button>
-            <button type="button" class="btn-secondary pos-btn" data-pos="0% 50%" style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">⬅️ Left</button>
-            <button type="button" class="btn-secondary pos-btn" data-pos="100% 50%" style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">➡️ Right</button>
+            <button type="button" class="btn-secondary pos-btn" data-pos="50% 0%"
+              style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">⬆️ Top</button>
+            <button type="button" class="btn-secondary pos-btn" data-pos="50% 50%"
+              style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">⏺️ Center</button>
+            <button type="button" class="btn-secondary pos-btn" data-pos="50% 100%"
+              style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">⬇️ Bottom</button>
+            <button type="button" class="btn-secondary pos-btn" data-pos="0% 50%"
+              style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">⬅️ Left</button>
+            <button type="button" class="btn-secondary pos-btn" data-pos="100% 50%"
+              style="flex:1; min-width:56px; padding:5px 6px; font-size:11px;">➡️ Right</button>
           </div>
 
           <!-- Up / Down (Vertical Position) -->
@@ -2055,52 +2075,61 @@
   </div>
 
   <!-- INSTAGRAM UNFOLLOW ACTION SHEET MODAL -->
-  <div class="modal-overlay hidden" id="insta-unfollow-overlay" onclick="if(event.target===this)ProfileManager.closeUnfollowSheet()">
+  <div class="modal-overlay hidden" id="insta-unfollow-overlay"
+    onclick="if(event.target===this)ProfileManager.closeUnfollowSheet()">
     <div class="insta-unfollow-sheet" id="insta-unfollow-content">
       <div class="ius-avatar-wrap">
         <div class="ius-avatar" id="ius-avatar">U</div>
       </div>
       <div class="ius-username" id="ius-username">@user</div>
       <div class="ius-divider"></div>
-      <button type="button" class="ius-option-btn danger" id="ius-btn-unfollow" onclick="ProfileManager.executeUnfollow()">Unfollow</button>
+      <button type="button" class="ius-option-btn danger" id="ius-btn-unfollow"
+        onclick="ProfileManager.executeUnfollow()">Unfollow</button>
       <div class="ius-divider"></div>
       <button type="button" class="ius-option-btn" onclick="ProfileManager.closeUnfollowSheet()">Cancel</button>
     </div>
   </div>
 
   <!-- INSTAGRAM REMOVE FOLLOWER CONFIRMATION SHEET MODAL -->
-  <div class="modal-overlay hidden" id="insta-remove-follower-overlay" onclick="if(event.target===this)ProfileManager.closeRemoveFollowerSheet()">
+  <div class="modal-overlay hidden" id="insta-remove-follower-overlay"
+    onclick="if(event.target===this)ProfileManager.closeRemoveFollowerSheet()">
     <div class="insta-unfollow-sheet" id="insta-remove-follower-content">
       <div class="ius-avatar-wrap">
         <div class="ius-avatar" id="ius-remove-avatar">U</div>
       </div>
       <div class="ius-title">Remove follower?</div>
-      <div class="ius-desc" id="ius-remove-desc">Instagram won't tell this user they were removed from your followers.</div>
+      <div class="ius-desc" id="ius-remove-desc">Instagram won't tell this user they were removed from your followers.
+      </div>
       <div class="ius-divider"></div>
-      <button type="button" class="ius-option-btn danger" id="ius-btn-confirm-remove" onclick="ProfileManager.executeRemoveFollower()">Remove</button>
+      <button type="button" class="ius-option-btn danger" id="ius-btn-confirm-remove"
+        onclick="ProfileManager.executeRemoveFollower()">Remove</button>
       <div class="ius-divider"></div>
       <button type="button" class="ius-option-btn" onclick="ProfileManager.closeRemoveFollowerSheet()">Cancel</button>
     </div>
   </div>
 
   <!-- INSTAGRAM STORY HIGHLIGHT BOTTOM SHEET (Add to Highlight from Story Viewer) -->
-  <div class="modal-overlay hidden" id="insta-add-highlight-overlay" onclick="if(event.target===this)StoriesManager.closeAddToHighlightSheet()">
+  <div class="modal-overlay hidden" id="insta-add-highlight-overlay"
+    onclick="if(event.target===this)StoriesManager.closeAddToHighlightSheet()">
     <div class="insta-add-hl-sheet">
       <div class="insta-add-hl-header">
         <h3 class="insta-add-hl-title">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
+            <path
+              d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
           </svg>
           Add to Highlights
         </h3>
-        <button type="button" class="modal-close-btn" onclick="StoriesManager.closeAddToHighlightSheet()" aria-label="Close">✕</button>
+        <button type="button" class="modal-close-btn" onclick="StoriesManager.closeAddToHighlightSheet()"
+          aria-label="Close">✕</button>
       </div>
       <div class="insta-add-hl-body" id="insta-add-hl-body"></div>
     </div>
   </div>
 
   <!-- INSTAGRAM STORY VIEWERS / SEEN ACTIVITY BOTTOM SHEET -->
-  <div class="modal-overlay hidden" id="insta-story-viewers-overlay" onclick="if(event.target===this)StoriesManager.closeStoryViewersSheet()">
+  <div class="modal-overlay hidden" id="insta-story-viewers-overlay"
+    onclick="if(event.target===this)StoriesManager.closeStoryViewersSheet()">
     <div class="insta-story-viewers-sheet">
       <div class="isv-handle"></div>
       <div class="isv-header">
@@ -2108,19 +2137,22 @@
           <span style="font-size:18px;">👁️</span>
           <h3 class="isv-title">Viewers (<span id="isv-count-num">0</span>)</h3>
         </div>
-        <button type="button" class="modal-close-btn" onclick="StoriesManager.closeStoryViewersSheet()" aria-label="Close">✕</button>
+        <button type="button" class="modal-close-btn" onclick="StoriesManager.closeStoryViewersSheet()"
+          aria-label="Close">✕</button>
       </div>
       <div class="isv-body" id="isv-viewers-list"></div>
     </div>
   </div>
 
   <!-- INSTAGRAM CREATE / EDIT HIGHLIGHT MODAL (from Profile "+ New" or Story Viewer) -->
-  <div class="modal-overlay hidden" id="insta-create-highlight-overlay" onclick="if(event.target===this)ProfileManager.closeCreateHighlightModal()">
+  <div class="modal-overlay hidden" id="insta-create-highlight-overlay"
+    onclick="if(event.target===this)ProfileManager.closeCreateHighlightModal()">
     <div class="insta-create-hl-modal" id="insta-create-hl-modal-content"></div>
   </div>
 
   <!-- INSTAGRAM HIGHLIGHT OPTIONS SHEET (Delete / Edit from Highlight Viewer) -->
-  <div class="modal-overlay hidden" id="insta-highlight-options-overlay" onclick="if(event.target===this)StoriesManager.closeHighlightOptionsSheet()">
+  <div class="modal-overlay hidden" id="insta-highlight-options-overlay"
+    onclick="if(event.target===this)StoriesManager.closeHighlightOptionsSheet()">
     <div class="insta-unfollow-sheet" id="insta-highlight-options-content">
       <div class="ius-title" id="iho-highlight-title" style="margin-top:14px; padding: 0 16px;">Highlight Options</div>
       <div class="ius-divider"></div>
@@ -2133,43 +2165,54 @@
   </div>
 
   <!-- Hidden File Input for Direct Profile Picture Upload -->
-  <input type="file" id="insta-direct-avatar-input" accept="image/*" style="position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px;" onchange="ProfileManager.handleDirectAvatarUpload(this)" />
+  <input type="file" id="insta-direct-avatar-input" accept="image/*"
+    style="position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px;"
+    onchange="ProfileManager.handleDirectAvatarUpload(this)" />
 
   <!-- INSTAGRAM AVATAR ACTION SHEET (Change Profile Photo / Story) -->
-  <div class="modal-overlay hidden" id="insta-avatar-action-overlay" onclick="if(event.target===this)ProfileManager.closeAvatarActionSheet()">
+  <div class="modal-overlay hidden" id="insta-avatar-action-overlay"
+    onclick="if(event.target===this)ProfileManager.closeAvatarActionSheet()">
     <div class="insta-unfollow-sheet" id="insta-avatar-action-content">
       <div class="ius-avatar-wrap" id="iaa-avatar-preview">
         <div class="ius-avatar" id="iaa-avatar-inner">U</div>
       </div>
       <div class="ius-title" style="margin-bottom:12px;">Change Profile Photo</div>
       <div class="ius-divider"></div>
-      <button type="button" class="ius-option-btn" id="iaa-btn-view-story" onclick="ProfileManager.viewMyStoryFromAvatar()">View Story</button>
+      <button type="button" class="ius-option-btn" id="iaa-btn-view-story"
+        onclick="ProfileManager.viewMyStoryFromAvatar()">View Story</button>
       <div class="ius-divider" id="iaa-divider-view-story"></div>
-      <button type="button" class="ius-option-btn" id="iaa-btn-view-photo" onclick="ProfileManager.viewProfilePhotoFromAvatar()">View Profile Photo</button>
+      <button type="button" class="ius-option-btn" id="iaa-btn-view-photo"
+        onclick="ProfileManager.viewProfilePhotoFromAvatar()">View Profile Photo</button>
       <div class="ius-divider" id="iaa-divider-view-photo"></div>
-      <button type="button" class="ius-option-btn primary-action" style="color:#0095F6; font-weight:700;" onclick="ProfileManager.triggerAvatarFilePicker()">New Profile Picture</button>
+      <button type="button" class="ius-option-btn primary-action" style="color:#0095F6; font-weight:700;"
+        onclick="ProfileManager.triggerAvatarFilePicker()">New Profile Picture</button>
       <div class="ius-divider"></div>
-      <button type="button" class="ius-option-btn" onclick="ProfileManager.triggerAddStoryFromAvatar()">Add to Story</button>
+      <button type="button" class="ius-option-btn" onclick="ProfileManager.triggerAddStoryFromAvatar()">Add to
+        Story</button>
       <div class="ius-divider" id="iaa-divider-remove" style="display:none;"></div>
-      <button type="button" class="ius-option-btn danger" id="iaa-btn-remove-avatar" style="display:none;" onclick="ProfileManager.removeProfileAvatar()">Remove Current Picture</button>
+      <button type="button" class="ius-option-btn danger" id="iaa-btn-remove-avatar" style="display:none;"
+        onclick="ProfileManager.removeProfileAvatar()">Remove Current Picture</button>
       <div class="ius-divider"></div>
       <button type="button" class="ius-option-btn" onclick="ProfileManager.closeAvatarActionSheet()">Cancel</button>
     </div>
   </div>
 
   <!-- INSTAGRAM NOTE COMPOSER MODAL (Share a Thought) -->
-  <div class="modal-overlay hidden" id="insta-note-composer-overlay" onclick="if(event.target===this)ProfileManager.closeNoteComposer()">
+  <div class="modal-overlay hidden" id="insta-note-composer-overlay"
+    onclick="if(event.target===this)ProfileManager.closeNoteComposer()">
     <div class="insta-note-sheet" id="insta-note-composer-content">
       <div class="in-header">
         <button type="button" class="in-btn-cancel" onclick="ProfileManager.closeNoteComposer()">Cancel</button>
         <span class="in-header-title">New note</span>
-        <button type="button" class="in-btn-share" id="in-btn-share-note" onclick="ProfileManager.shareThoughtNote()" disabled>Share</button>
+        <button type="button" class="in-btn-share" id="in-btn-share-note" onclick="ProfileManager.shareThoughtNote()"
+          disabled>Share</button>
       </div>
       <div class="in-stage">
         <!-- Floating Thought Bubble -->
         <div class="in-thought-cloud-wrap">
           <div class="in-thought-bubble">
-            <textarea id="in-thought-input" placeholder="Share what's on your mind..." maxlength="60" rows="2" oninput="ProfileManager.handleNoteInput(this)"></textarea>
+            <textarea id="in-thought-input" placeholder="Share what's on your mind..." maxlength="60" rows="2"
+              oninput="ProfileManager.handleNoteInput(this)"></textarea>
           </div>
           <div class="in-bubble-dot in-dot-1"></div>
           <div class="in-bubble-dot in-dot-2"></div>
@@ -2181,7 +2224,10 @@
         <div class="in-char-count" id="in-char-count">0/60</div>
         <div class="in-hint-box">
           <div class="in-hint-title">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
             Followers you follow back can see your note for 24 hours.
           </div>
         </div>
@@ -2190,14 +2236,18 @@
   </div>
 
   <!-- INSTAGRAM NOTE OPTIONS ACTION SHEET (Leave new note / Delete note) -->
-  <div class="modal-overlay hidden" id="insta-note-options-overlay" onclick="if(event.target===this)ProfileManager.closeNoteOptionsSheet()">
+  <div class="modal-overlay hidden" id="insta-note-options-overlay"
+    onclick="if(event.target===this)ProfileManager.closeNoteOptionsSheet()">
     <div class="insta-unfollow-sheet" id="insta-note-options-content">
-      <div class="ius-title" id="ino-current-note" style="margin-top:16px; padding: 0 16px; font-size:15px; font-weight:700;">Note</div>
+      <div class="ius-title" id="ino-current-note"
+        style="margin-top:16px; padding: 0 16px; font-size:15px; font-weight:700;">Note</div>
       <div class="ius-desc" style="margin-bottom:12px;">Visible to your followers on your profile.</div>
       <div class="ius-divider"></div>
-      <button type="button" class="ius-option-btn primary-action" style="color:#0095F6; font-weight:700;" onclick="ProfileManager.openNoteComposerFromOptions()">Leave a new note</button>
+      <button type="button" class="ius-option-btn primary-action" style="color:#0095F6; font-weight:700;"
+        onclick="ProfileManager.openNoteComposerFromOptions()">Leave a new note</button>
       <div class="ius-divider"></div>
-      <button type="button" class="ius-option-btn danger" onclick="ProfileManager.deleteThoughtNote()">Delete note</button>
+      <button type="button" class="ius-option-btn danger" onclick="ProfileManager.deleteThoughtNote()">Delete
+        note</button>
       <div class="ius-divider"></div>
       <button type="button" class="ius-option-btn" onclick="ProfileManager.closeNoteOptionsSheet()">Cancel</button>
     </div>
