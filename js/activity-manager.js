@@ -91,6 +91,9 @@ const ActivityManager = (() => {
   }
 
   function openActivityHub() {
+    if (window.ProfileManager && typeof window.ProfileManager.syncFollowRequests === 'function') {
+      window.ProfileManager.syncFollowRequests();
+    }
     state.activities = _loadActivities();
     const overlay = document.getElementById('activity-hub-overlay');
     if (!overlay) return;
@@ -549,6 +552,75 @@ const ActivityManager = (() => {
     } catch(e) {}
   }
 
+  function addActivity(actObj, options = {}) {
+    if (!actObj || !actObj.sender_id) return;
+    state.activities = _loadActivities();
+    const sId = String(actObj.sender_id).toLowerCase();
+    const sUname = String(actObj.sender_username || '').replace(/^@/, '').toLowerCase();
+    const alreadyExists = state.activities.some(a => {
+      if (!a) return false;
+      if (actObj.id && a.id === actObj.id) return true;
+      if (actObj.type === 'friend_request' && a.type === 'friend_request' && a.status === 'pending') {
+        const aId = String(a.sender_id || '').toLowerCase();
+        const aUname = String(a.sender_username || '').replace(/^@/, '').toLowerCase();
+        return (sId && aId === sId) || (sUname && aUname === sUname);
+      }
+      return false;
+    });
+    if (alreadyExists) return;
+
+    const entry = {
+      id: actObj.id || ('act_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5)),
+      type: actObj.type || 'follow',
+      sender_id: actObj.sender_id,
+      sender_name: actObj.sender_name || actObj.sender_username || 'User',
+      sender_username: (actObj.sender_username || '').replace(/^@/, ''),
+      sender_avatar: actObj.sender_avatar || '',
+      sender_color: actObj.sender_color || '#6366f1',
+      sender_verified: !!actObj.sender_verified,
+      text: actObj.text || 'interacted with you.',
+      detail: actObj.detail || 'BUDDY Community',
+      status: actObj.status || (actObj.type === 'friend_request' ? 'pending' : 'done'),
+      created_at: actObj.created_at || new Date().toISOString(),
+      is_seen: false
+    };
+
+    state.activities.unshift(entry);
+    _saveActivities(state.activities);
+    updateBadge();
+
+    const hub = document.getElementById('activity-hub-overlay');
+    if (hub && !hub.classList.contains('hidden')) {
+      renderActivityFeed();
+    }
+
+    if (!options.silent) {
+      _showActivityNotifBanner(entry);
+      _playChime();
+    }
+  }
+
+  function removeActivityBySender(senderIdentifier, type = 'friend_request') {
+    if (!senderIdentifier) return;
+    const key = String(senderIdentifier).replace(/^@/, '').toLowerCase().trim();
+    state.activities = _loadActivities();
+    const next = state.activities.filter(a => {
+      if (type && a.type !== type) return true;
+      const aId = String(a.sender_id || '').toLowerCase().trim();
+      const aUname = String(a.sender_username || '').replace(/^@/, '').toLowerCase().trim();
+      return aId !== key && aUname !== key;
+    });
+    if (next.length !== state.activities.length) {
+      state.activities = next;
+      _saveActivities(state.activities);
+      updateBadge();
+      const hub = document.getElementById('activity-hub-overlay');
+      if (hub && !hub.classList.contains('hidden')) {
+        renderActivityFeed();
+      }
+    }
+  }
+
   function init() {
     if (state.isInitialized) return;
     state.isInitialized = true;
@@ -573,6 +645,8 @@ const ActivityManager = (() => {
     openLinkedReel,
     openLinkedStory,
     logReelLinkedToStory,
+    addActivity,
+    removeActivityBySender,
     simulateReelLinkedToStory,
     simulateFriendRequest
   };
