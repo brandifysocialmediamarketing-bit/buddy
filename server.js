@@ -272,7 +272,7 @@ function handleGamesApi(req, res, reqPath, parsedUrl) {
 
   // 0a. Create a Secret Romantic Scratch Card
   if (reqPath === '/api/games/scratch' && req.method === 'POST') {
-    getRequestBody(req, (err, payload) => {
+    getRequestBody(req, async (err, payload) => {
       try {
         if (err || !payload) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -320,7 +320,7 @@ function handleGamesApi(req, res, reqPath, parsedUrl) {
 
   // 1. Create a new Quiz
   if (reqPath === '/api/games/quiz' && req.method === 'POST') {
-    getRequestBody(req, (err, payload) => {
+    getRequestBody(req, async (err, payload) => {
       try {
         if (err || !payload) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -402,7 +402,7 @@ function handleGamesApi(req, res, reqPath, parsedUrl) {
 
   // 2b. Check single answer for instant feedback without exposing remaining quiz answers
   if (reqPath === '/api/games/quiz/check-answer' && req.method === 'POST') {
-    getRequestBody(req, (err, payload) => {
+    getRequestBody(req, async (err, payload) => {
       try {
         if (err || !payload) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -443,7 +443,7 @@ function handleGamesApi(req, res, reqPath, parsedUrl) {
 
   // 3. Friend submits Quiz attempt
   if (reqPath === '/api/games/quiz/submit' && req.method === 'POST') {
-    getRequestBody(req, (err, payload) => {
+    getRequestBody(req, async (err, payload) => {
       try {
         if (err || !payload) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -1292,7 +1292,7 @@ function handleRequest(req, res) {
       return res.end();
     }
 
-    getRequestBody(req, (err, payload) => {
+    getRequestBody(req, async (err, payload) => {
       if (err || !payload || (!payload.username && !payload.name)) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({ success: false, error: 'Invalid user payload' }));
@@ -1352,7 +1352,7 @@ function handleRequest(req, res) {
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
 
-    getRequestBody(req, (err, payload) => {
+    getRequestBody(req, async (err, payload) => {
       try {
         if (err || !payload || !payload.followerUser || !payload.targetUser) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -1425,51 +1425,54 @@ function handleRequest(req, res) {
 
         saveSocialGraph(graph);
 
-        // Sync follow/unfollow to Supabase `user_follows` table for real-time cross-device persistence
-        (async () => {
-          try {
-            if (action === 'follow') {
-              await fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_follows?on_conflict=follower_key,target_key`, {
-                method: 'POST',
-                headers: {
-                  'apikey': SUPABASE_CONFIG.anonKey,
-                  'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
-                  'Content-Type': 'application/json',
-                  'Prefer': 'resolution=merge-duplicates,return=minimal'
-                },
-                body: JSON.stringify({
-                  follower_key: fKey,
-                  target_key: tKey,
-                  follower_data: payload.followerUser || { id: fKey, username: fKey },
-                  target_data: payload.targetUser || { id: tKey, username: tKey }
-                }),
-                signal: AbortSignal.timeout(4000)
-              });
-            } else if (action === 'unfollow') {
-              await fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_follows?follower_key=eq.${encodeURIComponent(fKey)}&target_key=eq.${encodeURIComponent(tKey)}`, {
-                method: 'DELETE',
-                headers: {
-                  'apikey': SUPABASE_CONFIG.anonKey,
-                  'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
-                },
-                signal: AbortSignal.timeout(4000)
-              });
-            } else if (action === 'remove_follower') {
-              await fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_follows?follower_key=eq.${encodeURIComponent(tKey)}&target_key=eq.${encodeURIComponent(fKey)}`, {
-                method: 'DELETE',
-                headers: {
-                  'apikey': SUPABASE_CONFIG.anonKey,
-                  'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
-                },
-                signal: AbortSignal.timeout(4000)
-              });
-            }
-          } catch (sbFollowErr) { }
-        })();
+        // Sync follow/unfollow to Supabase `user_follows` table BEFORE res.end() (required for Vercel serverless)
+        let supabaseSynced = false;
+        try {
+          if (action === 'follow') {
+            const sbRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_follows?on_conflict=follower_key,target_key`, {
+              method: 'POST',
+              headers: {
+                'apikey': SUPABASE_CONFIG.anonKey,
+                'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'resolution=merge-duplicates,return=minimal'
+              },
+              body: JSON.stringify({
+                follower_key: fKey,
+                target_key: tKey,
+                follower_data: fUserClean,
+                target_data: tUserClean
+              }),
+              signal: AbortSignal.timeout(4000)
+            });
+            supabaseSynced = sbRes.ok;
+          } else if (action === 'unfollow') {
+            const sbRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_follows?follower_key=eq.${encodeURIComponent(fKey)}&target_key=eq.${encodeURIComponent(tKey)}`, {
+              method: 'DELETE',
+              headers: {
+                'apikey': SUPABASE_CONFIG.anonKey,
+                'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+              },
+              signal: AbortSignal.timeout(4000)
+            });
+            supabaseSynced = sbRes.ok;
+          } else if (action === 'remove_follower') {
+            const sbRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/user_follows?follower_key=eq.${encodeURIComponent(tKey)}&target_key=eq.${encodeURIComponent(fKey)}`, {
+              method: 'DELETE',
+              headers: {
+                'apikey': SUPABASE_CONFIG.anonKey,
+                'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+              },
+              signal: AbortSignal.timeout(4000)
+            });
+            supabaseSynced = sbRes.ok;
+          }
+        } catch (sbFollowErr) { }
 
         res.writeHead(200, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({
           success: true,
+          supabaseSynced,
           action,
           targetFollowers: graph.followers[tKey] || [],
           followerFollowing: graph.following[fKey] || []
@@ -1621,7 +1624,7 @@ function handleRequest(req, res) {
     }
 
     if (req.method === 'POST') {
-      getRequestBody(req, (err, payload) => {
+      getRequestBody(req, async (err, payload) => {
         if (err || !payload) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
           return res.end(JSON.stringify({ success: false, error: 'Invalid post payload' }));
