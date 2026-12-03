@@ -1329,7 +1329,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase-config.js?v=260"></script>
   <script src="js/webrtc-call.js?v=230"></script>
-  <script src="js/profile-manager.js?v=260"></script>
+  <script src="js/profile-manager.js?v=261"></script>
   <script src="js/stories-manager.js?v=258"></script>
   <script src="js/tapes-manager.js?v=236"></script>
   <script src="js/verified-badge-manager.js?v=236"></script>
@@ -2133,7 +2133,7 @@
   </div>
 
   <!-- Hidden File Input for Direct Profile Picture Upload -->
-  <input type="file" id="insta-direct-avatar-input" accept="image/*" style="display:none;" onchange="ProfileManager.handleDirectAvatarUpload(this)" />
+  <input type="file" id="insta-direct-avatar-input" accept="image/*" style="position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px;" onchange="ProfileManager.handleDirectAvatarUpload(this)" />
 
   <!-- INSTAGRAM AVATAR ACTION SHEET (Change Profile Photo / Story) -->
   <div class="modal-overlay hidden" id="insta-avatar-action-overlay" onclick="if(event.target===this)ProfileManager.closeAvatarActionSheet()">
