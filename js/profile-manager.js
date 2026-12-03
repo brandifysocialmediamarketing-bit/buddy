@@ -729,14 +729,38 @@
     }
 
     // 3. Highlights Row
-    _renderHighlights(user, isMe);
+    _renderHighlights(user, isMe, !skipRemoteSync);
 
     // 4. Content Grid (3-Col Posts / Reels or Private Lock)
     _renderContentGrid(user, isLockedPrivate);
   }
 
   // ── Render Story Highlights ──
-  function _renderHighlights(user, isMe) {
+  async function _syncUserHighlights(user) {
+    if (!user) return;
+    const key = _normalizeUserKey(user) || user.id;
+    if (!key) return;
+    try {
+      const resp = await fetch('/api/users/highlights?user=' + encodeURIComponent(key));
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (data && data.success && Array.isArray(data.highlights)) {
+        const uid = user.id || key;
+        const localList = _getUserHighlights(uid);
+        const serverList = data.highlights.filter(h => h && !(String(h.id || '').startsWith('hl_starters_') && (!h.stories || h.stories.length === 0)));
+        if (serverList.length > 0 || localList.length === 0) {
+          localStorage.setItem('buddy_highlights_' + uid, JSON.stringify(serverList));
+          if (currentViewedUserData && (_normalizeUserKey(currentViewedUserData) === _normalizeUserKey(user) || currentViewedUserData.id === user.id)) {
+            const me = _getCurrentUser();
+            const isMeNow = Boolean(user.id === me.id || _normalizeUserKey(user) === _normalizeUserKey(me));
+            _renderHighlights(user, isMeNow, false);
+          }
+        }
+      }
+    } catch (e) { }
+  }
+
+  function _renderHighlights(user, isMe, shouldSync = true) {
     const rail = document.getElementById('insta-highlights-rail');
     if (!rail) return;
 
@@ -750,8 +774,17 @@
       return;
     }
 
-    rail.style.display = 'flex';
+    if (shouldSync) {
+      _syncUserHighlights(user);
+    }
+
     const highlights = _getUserHighlights(user.id);
+    if (!isMe && highlights.length === 0) {
+      rail.style.display = 'none';
+      return;
+    }
+
+    rail.style.display = 'flex';
 
     rail.innerHTML = `
       ${isMe ? `
@@ -2351,17 +2384,15 @@
           try {
             const key = 'buddy_highlights_' + userId;
             const saved = localStorage.getItem(key);
-            if (saved) return JSON.parse(saved);
-            // Starter highlights for active user if none exist yet
-            const me = _getCurrentUser();
-            if (userId === me.id) {
-              const starters = [
-                { id: 'hl_starters_1', user_id: userId, title: 'Summer 🌴', cover: '🏝️', stories: [] },
-                { id: 'hl_starters_2', user_id: userId, title: 'Vibes ✨', cover: '🏔️', stories: [] },
-                { id: 'hl_starters_3', user_id: userId, title: 'Moments 📸', cover: '🏛️', stories: [] }
-              ];
-              localStorage.setItem(key, JSON.stringify(starters));
-              return starters;
+            if (saved) {
+              const parsed = JSON.parse(saved);
+              if (Array.isArray(parsed)) {
+                const cleaned = parsed.filter(h => h && !(String(h.id || '').startsWith('hl_starters_') && (!h.stories || h.stories.length === 0)));
+                if (cleaned.length !== parsed.length) {
+                  localStorage.setItem(key, JSON.stringify(cleaned));
+                }
+                return cleaned;
+              }
             }
             return [];
           } catch (e) {
@@ -2373,6 +2404,57 @@
           try {
             localStorage.setItem('buddy_highlights_' + userId, JSON.stringify(list));
           } catch (e) { }
+          const me = _getCurrentUser();
+          if (userId === me.id) {
+            fetch('/api/users/highlights', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                userId: me.id,
+                username: me.username,
+                highlights: list
+              })
+            }).catch(() => { });
+          }
+        }
+
+        function _getHighlightCandidateStories(me) {
+          const candidates = [];
+          const seenIds = new Set();
+          const meId = me.id;
+          const meUname = (me.username || '').replace(/^@/, '').toLowerCase();
+
+          // 1. Active 24h stories
+          try {
+            const activeRaw = JSON.parse(localStorage.getItem('buddy_stories_store_v1') || '[]');
+            const now = Date.now();
+            activeRaw.forEach(s => {
+              if (!s || !s.id) return;
+              const age = now - new Date(s.created_at || 0).getTime();
+              if (age > 24 * 60 * 60 * 1000) return;
+              const sUname = (s.user_username || s.user_name || '').replace(/^@/, '').toLowerCase();
+              if (s.user_id === meId || (meUname && sUname === meUname)) {
+                if (!seenIds.has(s.id)) {
+                  seenIds.add(s.id);
+                  candidates.push(s);
+                }
+              }
+            });
+          } catch (e) { }
+
+          // 2. Archived stories
+          const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
+            ? window.StoriesManager.getStoryArchive(meId)
+            : [];
+          archive.forEach(s => {
+            if (s && s.id && !seenIds.has(s.id)) {
+              seenIds.add(s.id);
+              candidates.push(s);
+            }
+          });
+
+          candidates.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+          return candidates;
         }
 
         let _selectedStoryIds = new Set();
@@ -2380,28 +2462,11 @@
 
         function openCreateHighlightModal() {
           const me = _getCurrentUser();
-          const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
-            ? window.StoriesManager.getStoryArchive(me.id)
-            : [];
-
-          // Also include user's posts as candidate slides if archive is sparse
-          const posts = _getPosts(me.id);
-          posts.forEach(p => {
-            if (!archive.some(a => a.media_url === p.media_url)) {
-              archive.push({
-                id: 'post_hl_' + p.id,
-                user_id: me.id,
-                type: p.media_type || 'photo',
-                media_url: p.media_url,
-                caption: p.caption || '',
-                created_at: p.created_at || new Date().toISOString()
-              });
-            }
-          });
+          const candidates = _getHighlightCandidateStories(me);
 
           _selectedStoryIds = new Set();
           _highlightCreationStep = 1;
-          _renderCreateHighlightContent(archive);
+          _renderCreateHighlightContent(candidates);
 
           const overlay = document.getElementById('insta-create-highlight-overlay');
           if (overlay) {
@@ -2456,16 +2521,7 @@
           } else {
             // Step 2: Title and Cover Preview
             const me = _getCurrentUser();
-            const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
-              ? window.StoriesManager.getStoryArchive(me.id)
-              : [];
-            const posts = _getPosts(me.id);
-            const allCandidates = [...archive];
-            posts.forEach(p => {
-              if (!allCandidates.some(a => a.media_url === p.media_url)) {
-                allCandidates.push({ id: 'post_hl_' + p.id, media_url: p.media_url, type: p.media_type });
-              }
-            });
+            const allCandidates = _getHighlightCandidateStories(me);
 
             const selectedItems = allCandidates.filter(s => _selectedStoryIds.has(s.id));
             const firstSelected = selectedItems[0] || {};
@@ -2481,11 +2537,11 @@
           <div class="ich-cover-circle" id="ich-cover-preview">
             ${coverUrl ? `<img src="${coverUrl}" alt="Cover" />` : '<span style="font-size:32px;">✨</span>'}
           </div>
-          <span style="font-size:13px; color:#0095F6; font-weight:700;">Edit cover</span>
-          <input type="text" class="ich-name-input" id="ich-name-input" placeholder="Highlights" maxlength="15" value="Highlight" />
+          <span style="font-size:13px; color:rgba(255,255,255,0.65); font-weight:600;">Cover Preview</span>
+          <input type="text" class="ich-name-input" id="ich-name-input" placeholder="Highlights" maxlength="20" value="" />
         </div>
       `;
-            setTimeout(() => document.getElementById('ich-name-input')?.select(), 100);
+            setTimeout(() => document.getElementById('ich-name-input')?.focus(), 100);
           }
         }
 
@@ -2496,54 +2552,30 @@
             _selectedStoryIds.add(storyId);
           }
           const me = _getCurrentUser();
-          const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
-            ? window.StoriesManager.getStoryArchive(me.id)
-            : [];
-          const posts = _getPosts(me.id);
-          posts.forEach(p => {
-            if (!archive.some(a => a.media_url === p.media_url)) {
-              archive.push({ id: 'post_hl_' + p.id, media_url: p.media_url, type: p.media_type });
-            }
-          });
-          _renderCreateHighlightContent(archive);
+          _renderCreateHighlightContent(_getHighlightCandidateStories(me));
         }
 
         function stepTwoHighlightModal() {
           if (_selectedStoryIds.size === 0) return;
           _highlightCreationStep = 2;
           const me = _getCurrentUser();
-          const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
-            ? window.StoriesManager.getStoryArchive(me.id)
-            : [];
-          _renderCreateHighlightContent(archive);
+          _renderCreateHighlightContent(_getHighlightCandidateStories(me));
         }
 
         function stepOneHighlightModal() {
           _highlightCreationStep = 1;
           const me = _getCurrentUser();
-          const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
-            ? window.StoriesManager.getStoryArchive(me.id)
-            : [];
-          _renderCreateHighlightContent(archive);
+          _renderCreateHighlightContent(_getHighlightCandidateStories(me));
         }
 
         function submitCreateHighlight() {
           const input = document.getElementById('ich-name-input');
-          const title = (input && input.value.trim()) || 'Highlight';
+          const title = (input && input.value.trim()) || 'Highlights';
 
           const me = _getCurrentUser();
-          const archive = (window.StoriesManager && typeof window.StoriesManager.getStoryArchive === 'function')
-            ? window.StoriesManager.getStoryArchive(me.id)
-            : [];
-          const posts = _getPosts(me.id);
-          const allCandidates = [...archive];
-          posts.forEach(p => {
-            if (!allCandidates.some(a => a.media_url === p.media_url)) {
-              allCandidates.push({ id: 'post_hl_' + p.id, media_url: p.media_url, type: p.media_type });
-            }
-          });
+          const allCandidates = _getHighlightCandidateStories(me);
 
-          const chosenStories = allCandidates.filter(s => _selectedStoryIds.has(s.id));
+          const chosenStories = allCandidates.filter(s => _selectedStoryIds.has(s.id)).map(s => ({ ...s }));
           const coverUrl = chosenStories.length > 0 ? (chosenStories[0].media_url || '✨') : '✨';
 
           const newHl = {
