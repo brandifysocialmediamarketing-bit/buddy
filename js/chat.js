@@ -2997,8 +2997,26 @@ const ChatManager = (() => {
       }
     });
 
-    // Delegate clicks on chat images to open in Lightbox
+    // Delegate clicks on chat images or message selection mode
     document.getElementById('messages-area')?.addEventListener('click', (e) => {
+      if (msgSelectMode) {
+        const wrap = e.target.closest('.msg-wrap[data-msg-id]');
+        if (wrap) {
+          e.preventDefault();
+          e.stopPropagation();
+          const msgId = wrap.dataset.msgId;
+          if (selectedMsgIds.has(msgId)) {
+            selectedMsgIds.delete(msgId);
+            wrap.classList.remove('msg-selected');
+          } else {
+            selectedMsgIds.add(msgId);
+            wrap.classList.add('msg-selected');
+          }
+          const countEl = document.getElementById('msg-select-count');
+          if (countEl) countEl.textContent = `${selectedMsgIds.size} selected`;
+          return;
+        }
+      }
       const mediaImg = e.target.closest('.msg-media-img');
       if (mediaImg) {
         e.stopPropagation();
@@ -3006,6 +3024,51 @@ const ChatManager = (() => {
         if (src) _openImageLightbox(src);
       }
     });
+
+    // Right-click Context Menu inside Chat Area (Select messages / Close chat)
+    const msgAreaEl = document.getElementById('messages-area');
+    const ctxMenuEl = document.getElementById('chat-context-menu');
+    const hideCtxMenu = () => ctxMenuEl?.classList.add('hidden');
+
+    if (msgAreaEl && ctxMenuEl) {
+      msgAreaEl.addEventListener('contextmenu', (e) => {
+        if (!activeConvId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        ctxMenuEl.classList.remove('hidden');
+        const menuW = ctxMenuEl.offsetWidth || 200;
+        const menuH = ctxMenuEl.offsetHeight || 96;
+        const x = Math.min(e.clientX, window.innerWidth - menuW - 12);
+        const y = Math.min(e.clientY, window.innerHeight - menuH - 12);
+        ctxMenuEl.style.left = Math.max(8, x) + 'px';
+        ctxMenuEl.style.top = Math.max(8, y) + 'px';
+      });
+
+      document.getElementById('ccm-select-messages')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        hideCtxMenu();
+        enterMsgSelectMode();
+      });
+
+      document.getElementById('ccm-close-chat')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        hideCtxMenu();
+        closeActiveChat();
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!ctxMenuEl.classList.contains('hidden') && !ctxMenuEl.contains(e.target)) {
+          hideCtxMenu();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          hideCtxMenu();
+          if (msgSelectMode) exitMsgSelectMode();
+        }
+      });
+      msgAreaEl.addEventListener('scroll', hideCtxMenu, { passive: true });
+    }
 
     const backBtn = document.getElementById('back-btn');
     if (backBtn) {
@@ -3092,9 +3155,82 @@ const ChatManager = (() => {
     return d.innerHTML;
   }
 
+  let msgSelectMode = false;
+  const selectedMsgIds = new Set();
+
+  function enterMsgSelectMode() {
+    if (!activeConvId) return;
+    msgSelectMode = true;
+    selectedMsgIds.clear();
+    document.getElementById('messages-area')?.classList.add('msg-select-mode');
+    document.getElementById('msg-select-bar')?.classList.remove('hidden');
+    const countEl = document.getElementById('msg-select-count');
+    if (countEl) countEl.textContent = '0 selected';
+  }
+
+  function exitMsgSelectMode() {
+    msgSelectMode = false;
+    selectedMsgIds.clear();
+    document.getElementById('messages-area')?.classList.remove('msg-select-mode');
+    document.querySelectorAll('.msg-wrap.msg-selected').forEach(el => el.classList.remove('msg-selected'));
+    document.getElementById('msg-select-bar')?.classList.add('hidden');
+  }
+
+  function copySelectedMessages() {
+    if (selectedMsgIds.size === 0) return;
+    const conv = conversations.find(c => c.id === activeConvId);
+    if (!conv) return;
+    const texts = (conv.messages || [])
+      .filter(m => selectedMsgIds.has(m.id) && m.body)
+      .map(m => m.body);
+    if (texts.length > 0 && navigator.clipboard) {
+      navigator.clipboard.writeText(texts.join('\n')).catch(() => {});
+      if (window.showToast) window.showToast(`📋 Copied ${texts.length} message(s)`);
+    }
+    exitMsgSelectMode();
+  }
+
+  function deleteSelectedMessages() {
+    if (selectedMsgIds.size === 0) return;
+    const conv = conversations.find(c => c.id === activeConvId);
+    if (!conv) return;
+    const count = selectedMsgIds.size;
+    conv.messages = (conv.messages || []).filter(m => !selectedMsgIds.has(m.id));
+    const last = conv.messages[conv.messages.length - 1];
+    conv.lastMsgPreview = last ? (last.body || 'Media') : '';
+    conv.lastMsgTime = last ? last.time : '';
+    _saveCachedConversations();
+    _renderMessages(conv);
+    _renderChatList();
+    exitMsgSelectMode();
+    if (window.showToast) window.showToast(`🗑️ Deleted ${count} message(s)`);
+  }
+
+  function closeActiveChat() {
+    exitMsgSelectMode();
+    document.getElementById('chat-context-menu')?.classList.add('hidden');
+    document.getElementById('chat-more-drop')?.classList.add('hidden');
+    activeConvId = null;
+    document.getElementById('active-chat')?.classList.add('hidden');
+    document.getElementById('empty-state')?.classList.remove('hidden');
+    document.body.classList.remove('chat-open');
+    document.body.classList.remove('keyboard-visible');
+    document.getElementById('app-screen')?.classList.remove('chat-open');
+    document.documentElement.style.removeProperty('--app-height');
+    document.documentElement.style.removeProperty('--app-top');
+    document.getElementById('message-input')?.blur();
+    _saveCachedConversations();
+    _renderChatList();
+  }
+
   return {
     init,
     openChat,
+    closeActiveChat,
+    enterMsgSelectMode,
+    exitMsgSelectMode,
+    copySelectedMessages,
+    deleteSelectedMessages,
     openNewChat: () => document.getElementById('new-chat-overlay')?.classList.remove('hidden'),
     removeFriend: () => {
       removeCurrentFriend();
