@@ -3049,54 +3049,126 @@
   }
 
   function triggerAvatarFilePicker() {
+    const inp = document.getElementById('insta-direct-avatar-input');
+    if (inp) inp.click();
     closeAvatarActionSheet();
-    document.getElementById('insta-direct-avatar-input')?.click();
+  }
+
+  function _compressAvatarDataUrl(dataUrl, maxSize = 400, quality = 0.85) {
+    return new Promise((resolve) => {
+      try {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            if (!w || !h) return resolve(dataUrl);
+            if (w > maxSize || h > maxSize) {
+              const ratio = Math.min(maxSize / w, maxSize / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return resolve(dataUrl);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          } catch (e) {
+            resolve(dataUrl);
+          }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      } catch (e) {
+        resolve(dataUrl);
+      }
+    });
+  }
+
+  function _persistMyAvatar(avatarUrl) {
+    const me = _getCurrentUser();
+    me.avatar = avatarUrl;
+
+    // 1. Update in-memory ChatManager & AppState & currentViewedUserData
+    try {
+      if (window.ChatManager && typeof window.ChatManager.getCurrentUser === 'function') {
+        const cu = window.ChatManager.getCurrentUser();
+        if (cu && typeof cu === 'object') cu.avatar = avatarUrl;
+      }
+    } catch (e) {}
+    try {
+      if (window.AppState && window.AppState.currentUser && typeof window.AppState.currentUser === 'object') {
+        window.AppState.currentUser.avatar = avatarUrl;
+      }
+    } catch (e) {}
+    try {
+      if (currentViewedUserData && _normalizeUserKey(currentViewedUserData) === _normalizeUserKey(me)) {
+        currentViewedUserData.avatar = avatarUrl;
+      }
+    } catch (e) {}
+
+    // 2. Update all localStorage user keys safely
+    ['user_profile', 'buddy_user', 'buddy_auth_user'].forEach(k => {
+      try {
+        const raw = localStorage.getItem(k);
+        const obj = raw ? JSON.parse(raw) : { ...me };
+        if (obj && typeof obj === 'object') {
+          obj.avatar = avatarUrl;
+          localStorage.setItem(k, JSON.stringify(obj));
+        }
+      } catch (e) {}
+    });
+    try {
+      const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
+      if (sess && typeof sess === 'object') {
+        sess.avatar = avatarUrl;
+        if (sess.user && typeof sess.user === 'object') sess.user.avatar = avatarUrl;
+        localStorage.setItem('buddy-session', JSON.stringify(sess));
+      }
+    } catch (e) {}
+
+    // 3. Sync to server
+    fetch('/api/users/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: me.id,
+        name: me.name,
+        username: me.username,
+        avatar: avatarUrl,
+        avatar_color: me.avatar_color,
+        is_verified: me.is_verified,
+        is_private: Boolean(me.is_private),
+        thought_note: me.thought_note,
+        website: me.website
+      })
+    }).catch(() => {});
+
+    // 4. Update sidebar avatar badge
+    const sideInitials = document.getElementById('sidebar-user-initials');
+    if (sideInitials) {
+      if (avatarUrl) {
+        sideInitials.innerHTML = `<img src="${avatarUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+      } else {
+        sideInitials.textContent = (me.name || me.username || 'U').charAt(0).toUpperCase();
+      }
+    }
+
+    // 5. Re-render profile view
+    _renderProfileView(me);
   }
 
   function handleDirectAvatarUpload(input) {
-    if (!input.files || !input.files[0]) return;
+    if (!input || !input.files || !input.files[0]) return;
     const file = input.files[0];
     const reader = new FileReader();
 
-    reader.onload = function (e) {
-      const dataUrl = e.target.result;
-      const me = _getCurrentUser();
-      me.avatar = dataUrl;
-
-      // 1. Update localStorage
-      localStorage.setItem('user_profile', JSON.stringify(me));
-      try {
-        const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
-        sess.avatar = dataUrl;
-        localStorage.setItem('buddy-session', JSON.stringify(sess));
-        if (window.AppState) window.AppState.currentUser = sess;
-      } catch (err) {}
-
-      // 2. Sync to server
-      fetch('/api/users/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: me.id,
-          name: me.name,
-          username: me.username,
-          avatar: dataUrl,
-          avatar_color: me.avatar_color,
-          is_verified: me.is_verified,
-          is_private: Boolean(me.is_private),
-          thought_note: me.thought_note,
-          website: me.website
-        })
-      }).catch(() => {});
-
-      // 3. Update header avatar badge in sidebar if present
-      const sideInitials = document.getElementById('sidebar-user-initials');
-      if (sideInitials) {
-        sideInitials.innerHTML = `<img src="${dataUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
-      }
-
-      // 4. Re-render profile view
-      _renderProfileView(me);
+    reader.onload = async function (e) {
+      const rawDataUrl = e.target.result;
+      const finalUrl = await _compressAvatarDataUrl(rawDataUrl, 400, 0.85);
+      _persistMyAvatar(finalUrl);
       if (window.showToast) window.showToast('✨ Profile photo updated!');
     };
 
@@ -3113,39 +3185,7 @@
 
   function removeProfileAvatar() {
     closeAvatarActionSheet();
-    const me = _getCurrentUser();
-    me.avatar = '';
-
-    localStorage.setItem('user_profile', JSON.stringify(me));
-    try {
-      const sess = JSON.parse(localStorage.getItem('buddy-session') || '{}');
-      sess.avatar = '';
-      localStorage.setItem('buddy-session', JSON.stringify(sess));
-      if (window.AppState) window.AppState.currentUser = sess;
-    } catch (e) {}
-
-    fetch('/api/users/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: me.id,
-        name: me.name,
-        username: me.username,
-        avatar: '',
-        avatar_color: me.avatar_color,
-        is_verified: me.is_verified,
-        is_private: Boolean(me.is_private),
-        thought_note: me.thought_note,
-        website: me.website
-      })
-    }).catch(() => {});
-
-    const sideInitials = document.getElementById('sidebar-user-initials');
-    if (sideInitials) {
-      sideInitials.textContent = (me.name || me.username || 'U').charAt(0).toUpperCase();
-    }
-
-    _renderProfileView(me);
+    _persistMyAvatar('');
     if (window.showToast) window.showToast('Profile photo removed');
   }
 
