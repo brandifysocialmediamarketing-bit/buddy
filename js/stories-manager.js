@@ -587,10 +587,25 @@ const StoriesManager = (() => {
     }
   }
 
+  function getUserActiveStories(userId, username) {
+    const list = _loadLocalStories();
+    const me = _getCurrentUser();
+    const cleanId = String(userId || '').trim();
+    const cleanUname = String(username || (cleanId === me.id ? me.username : '') || '').replace(/^@/, '').toLowerCase().trim();
+    const isMe = Boolean(cleanId && (cleanId === me.id || cleanId === 'me'));
+    return list.filter(s => {
+      if (!s) return false;
+      if (cleanId && s.user_id === cleanId) return true;
+      const sUname = String(s.user_username || s.user_name || '').replace(/^@/, '').toLowerCase().trim();
+      if (cleanUname && sUname === cleanUname) return true;
+      if (isMe && (s.user_id === 'current_user' || s.user_id === 'guest' || s.user_id === me.id)) return true;
+      return false;
+    });
+  }
+
   // ── 3. FULLSCREEN STORY VIEWER ──
   function openStoryViewer(userId, startIndex = 0) {
-    const list = _loadLocalStories();
-    const userStories = list.filter(s => s.user_id === userId);
+    const userStories = getUserActiveStories(userId);
     if (userStories.length === 0) return;
 
     state.activeUserStories = userStories;
@@ -1329,6 +1344,7 @@ const StoriesManager = (() => {
     openAddStoryModal,
     closeAddStoryModal,
     addStoryWithMedia,
+    getUserActiveStories,
     openStoryViewer,
     closeStoryViewer,
     openHighlightViewer,
