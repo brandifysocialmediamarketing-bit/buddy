@@ -94,11 +94,13 @@ const StoriesManager = (() => {
     return { id: 'guest', name: 'You', username: '@you', color: '#f43f5e' };
   }
 
+  let _memoryStoriesFallback = null;
+
   // ── Helper: Load & Clean Expired Stories (Older than 24h) ──
   function _loadLocalStories() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return [];
+      if (!raw) return Array.isArray(_memoryStoriesFallback) ? _memoryStoriesFallback.slice() : [];
       const list = JSON.parse(raw);
       const now = Date.now();
       const valid = [];
@@ -112,18 +114,26 @@ const StoriesManager = (() => {
         }
       });
       if (valid.length !== list.length) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(valid));
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(valid)); } catch (e) {}
+      }
+      if (Array.isArray(_memoryStoriesFallback)) {
+        _memoryStoriesFallback.forEach(ms => {
+          if (ms && ms.id && !valid.some(v => v.id === ms.id)) valid.push(ms);
+        });
       }
       return valid;
     } catch (e) {
-      return [];
+      return Array.isArray(_memoryStoriesFallback) ? _memoryStoriesFallback.slice() : [];
     }
   }
 
   function _saveLocalStories(list) {
+    _memoryStoriesFallback = Array.isArray(list) ? list.slice() : [];
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    } catch (e) {}
+    } catch (e) {
+      console.warn('[BUDDY Stories] localStorage quota full, keeping in memory:', e);
+    }
   }
 
   function _getSeenMap() {
@@ -417,6 +427,39 @@ const StoriesManager = (() => {
     let loadedMediaData = null;
     let loadedMediaType = 'photo';
 
+    function _compressStoryImage(dataUrl, maxDim = 1080, quality = 0.82) {
+      return new Promise((resolve) => {
+        try {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              let w = img.naturalWidth || img.width;
+              let h = img.naturalHeight || img.height;
+              if (!w || !h) return resolve(dataUrl);
+              if (w > maxDim || h > maxDim) {
+                const ratio = Math.min(maxDim / w, maxDim / h);
+                w = Math.round(w * ratio);
+                h = Math.round(h * ratio);
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return resolve(dataUrl);
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', quality));
+            } catch (err) {
+              resolve(dataUrl);
+            }
+          };
+          img.onerror = () => resolve(dataUrl);
+          img.src = dataUrl;
+        } catch (err) {
+          resolve(dataUrl);
+        }
+      });
+    }
+
     if (fileInput) {
       fileInput.onchange = (e) => {
         const file = e.target.files && e.target.files[0];
@@ -424,8 +467,11 @@ const StoriesManager = (() => {
 
         loadedMediaType = file.type.startsWith('video') ? 'video' : 'photo';
         const reader = new FileReader();
-        reader.onload = (loadEvt) => {
-          loadedMediaData = loadEvt.target.result;
+        reader.onload = async (loadEvt) => {
+          const rawUrl = loadEvt.target.result;
+          loadedMediaData = loadedMediaType === 'photo'
+            ? await _compressStoryImage(rawUrl, 1080, 0.82)
+            : rawUrl;
           const previewBox = document.getElementById('as-photo-preview-box');
           if (previewBox) {
             if (loadedMediaType === 'video') {
@@ -509,12 +555,18 @@ const StoriesManager = (() => {
         _saveLocalStories(currentList);
         _archiveStory(storyObj);
 
-        // Upload to Supabase if authenticated
+        closeAddStoryModal();
+        renderRail();
+        if (typeof window.showToast === 'function') {
+          window.showToast('✨ Story published successfully!');
+        }
+
+        // Upload to Supabase in background if authenticated
         if (window.BuddySupabase && currentUser.id !== 'guest') {
           try {
             const client = window.BuddySupabase.getClient();
             if (client) {
-              await client.from('stories').insert({
+              client.from('stories').insert({
                 id: storyObj.id,
                 user_id: storyObj.user_id,
                 user_name: storyObj.user_name,
@@ -527,17 +579,9 @@ const StoriesManager = (() => {
                 bg_gradient: storyObj.bg_gradient,
                 caption: storyObj.caption,
                 created_at: storyObj.created_at
-              });
+              }).catch(() => {});
             }
-          } catch (err) {
-            console.warn('[BUDDY Stories] Cloud upload fallback to local cache:', err);
-          }
-        }
-
-        closeAddStoryModal();
-        renderRail();
-        if (typeof window.showToast === 'function') {
-          window.showToast('✨ Story published successfully!');
+          } catch (err) { }
         }
       };
     }
