@@ -3077,19 +3077,16 @@
   function handleAvatarClick(userId) {
     const me = _getCurrentUser();
     const isMe = (userId === me.id || userId === 'me');
+    const targetUname = isMe ? me.username : (currentViewedUserData ? currentViewedUserData.username : '');
 
     // Check if user has active stories posted
-    let hasStories = false;
-    try {
-      const rawStories = localStorage.getItem('buddy_stories_store_v1');
-      if (rawStories) {
-        const list = JSON.parse(rawStories);
-        hasStories = list.some(s => s.user_id === userId);
-      }
-    } catch (e) {}
+    const activeStories = (window.StoriesManager && typeof window.StoriesManager.getUserActiveStories === 'function')
+      ? window.StoriesManager.getUserActiveStories(isMe ? me.id : userId, targetUname)
+      : [];
+    const hasStories = activeStories.length > 0;
 
     if (hasStories && window.StoriesManager && typeof window.StoriesManager.openStoryViewer === 'function') {
-      window.StoriesManager.openStoryViewer(userId);
+      window.StoriesManager.openStoryViewer(isMe ? me.id : userId);
       return;
     }
 
@@ -3106,16 +3103,11 @@
   function viewMyStoryFromAvatar() {
     closeAvatarActionSheet();
     const me = _getCurrentUser();
-    let hasStories = false;
-    try {
-      const rawStories = localStorage.getItem('buddy_stories_store_v1');
-      if (rawStories) {
-        const list = JSON.parse(rawStories);
-        hasStories = list.some(s => s.user_id === me.id);
-      }
-    } catch (e) {}
+    const activeStories = (window.StoriesManager && typeof window.StoriesManager.getUserActiveStories === 'function')
+      ? window.StoriesManager.getUserActiveStories(me.id, me.username)
+      : [];
 
-    if (hasStories && window.StoriesManager && typeof window.StoriesManager.openStoryViewer === 'function') {
+    if (activeStories.length > 0 && window.StoriesManager && typeof window.StoriesManager.openStoryViewer === 'function') {
       window.StoriesManager.openStoryViewer(me.id);
     } else {
       if (window.showToast) window.showToast('No active story yet — tap Add to Story!');
