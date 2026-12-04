@@ -10,6 +10,7 @@ const ChatManager = (() => {
   let currentUser = null;
   let conversations = [];
   let activeConvId = null;
+  let userClosedChat = false;
   let currentRealtimeSub = null;
   let pollInterval = null;
 
@@ -298,7 +299,7 @@ const ChatManager = (() => {
     await _syncConversationsFromSupabase();
 
     // On desktop, if still no conversation selected after cloud sync, open the top conversation
-    if (window.innerWidth >= 900 && conversations.length > 0 && !activeConvId) {
+    if (!userClosedChat && window.innerWidth >= 900 && conversations.length > 0 && !activeConvId) {
       openChat(conversations[0].id);
     }
 
@@ -826,6 +827,7 @@ const ChatManager = (() => {
 
   /* ── OPEN CHAT ── */
   async function openChat(convId) {
+    userClosedChat = false;
     activeConvId = convId;
     const conv = conversations.find(c => c.id === convId);
     if (!conv) return;
@@ -3111,7 +3113,7 @@ const ChatManager = (() => {
       window.visualViewport.addEventListener('scroll', syncMobileViewport);
     }
     window.addEventListener('resize', () => {
-      if (window.innerWidth >= 900 && conversations.length > 0 && !activeConvId) {
+      if (!userClosedChat && window.innerWidth >= 900 && conversations.length > 0 && !activeConvId) {
         openChat(conversations[0].id);
       }
       syncMobileViewport();
@@ -3207,6 +3209,7 @@ const ChatManager = (() => {
   }
 
   function closeActiveChat() {
+    userClosedChat = true;
     exitMsgSelectMode();
     document.getElementById('chat-context-menu')?.classList.add('hidden');
     document.getElementById('chat-more-drop')?.classList.add('hidden');
