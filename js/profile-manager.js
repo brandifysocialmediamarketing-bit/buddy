@@ -3100,12 +3100,17 @@
     }
   }
 
-  function viewMyStoryFromAvatar() {
+  async function viewMyStoryFromAvatar() {
     closeAvatarActionSheet();
     const me = _getCurrentUser();
-    const activeStories = (window.StoriesManager && typeof window.StoriesManager.getUserActiveStories === 'function')
+    let activeStories = (window.StoriesManager && typeof window.StoriesManager.getUserActiveStories === 'function')
       ? window.StoriesManager.getUserActiveStories(me.id, me.username)
       : [];
+
+    if (activeStories.length === 0 && window.StoriesManager && typeof window.StoriesManager.syncFromServer === 'function') {
+      await window.StoriesManager.syncFromServer();
+      activeStories = window.StoriesManager.getUserActiveStories(me.id, me.username);
+    }
 
     if (activeStories.length > 0 && window.StoriesManager && typeof window.StoriesManager.openStoryViewer === 'function') {
       window.StoriesManager.openStoryViewer(me.id);

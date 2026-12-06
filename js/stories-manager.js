@@ -153,34 +153,44 @@ const StoriesManager = (() => {
     } catch (e) {}
   }
 
-  // ── Cloud Supabase Synchronization ──
+  // ── Cloud & Server Synchronization ──
   async function _syncCloudStories() {
-    if (!window.BuddySupabase) return;
+    const mergedMap = new Map();
+    _loadLocalStories().forEach(s => { if (s && s.id) mergedMap.set(s.id, s); });
+
+    // 1. Sync from local/Vercel server API
     try {
-      const client = window.BuddySupabase.getClient ? window.BuddySupabase.getClient() : null;
-      if (!client) return;
-
-      const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const { data, error } = await client
-        .from('stories')
-        .select('*')
-        .gt('created_at', cutoff24h)
-        .order('created_at', { ascending: true });
-
-      if (!error && Array.isArray(data)) {
-        // Merge with local stories
-        const local = _loadLocalStories();
-        const mergedMap = new Map();
-        local.forEach(s => mergedMap.set(s.id, s));
-        data.forEach(s => mergedMap.set(s.id, s));
-
-        state.stories = Array.from(mergedMap.values());
-        _saveLocalStories(state.stories);
-        renderRail();
+      const sResp = await fetch('/api/users/stories');
+      if (sResp.ok) {
+        const sData = await sResp.json();
+        if (sData && sData.success && Array.isArray(sData.stories)) {
+          sData.stories.forEach(s => { if (s && s.id) mergedMap.set(s.id, s); });
+        }
       }
-    } catch (e) {
-      console.warn('[BUDDY Stories] Cloud sync fallback:', e);
+    } catch (e) { }
+
+    // 2. Sync from Supabase if table exists
+    if (window.BuddySupabase) {
+      try {
+        const client = window.BuddySupabase.getClient ? window.BuddySupabase.getClient() : null;
+        if (client) {
+          const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+          const { data, error } = await client
+            .from('stories')
+            .select('*')
+            .gt('created_at', cutoff24h)
+            .order('created_at', { ascending: true });
+
+          if (!error && Array.isArray(data)) {
+            data.forEach(s => { if (s && s.id) mergedMap.set(s.id, s); });
+          }
+        }
+      } catch (e) { }
     }
+
+    state.stories = Array.from(mergedMap.values());
+    _saveLocalStories(state.stories);
+    renderRail();
   }
 
   // ── 1. RENDER STORIES HORIZONTAL RAIL ──
@@ -549,11 +559,17 @@ const StoriesManager = (() => {
           };
         }
 
-        // Save locally & archive for Highlights
+        // Save locally, on server & archive for Highlights
         const currentList = _loadLocalStories();
         currentList.push(storyObj);
         _saveLocalStories(currentList);
         _archiveStory(storyObj);
+
+        fetch('/api/users/stories', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ story: storyObj })
+        }).catch(() => { });
 
         closeAddStoryModal();
         renderRail();
@@ -592,12 +608,14 @@ const StoriesManager = (() => {
     const me = _getCurrentUser();
     const cleanId = String(userId || '').trim();
     const cleanUname = String(username || (cleanId === me.id ? me.username : '') || '').replace(/^@/, '').toLowerCase().trim();
+    const cleanMeName = String(me.name || '').toLowerCase().trim();
     const isMe = Boolean(cleanId && (cleanId === me.id || cleanId === 'me'));
     return list.filter(s => {
       if (!s) return false;
       if (cleanId && s.user_id === cleanId) return true;
       const sUname = String(s.user_username || s.user_name || '').replace(/^@/, '').toLowerCase().trim();
       if (cleanUname && sUname === cleanUname) return true;
+      if (isMe && cleanMeName && sUname === cleanMeName) return true;
       if (isMe && (s.user_id === 'current_user' || s.user_id === 'guest' || s.user_id === me.id)) return true;
       return false;
     });
@@ -1345,6 +1363,7 @@ const StoriesManager = (() => {
     closeAddStoryModal,
     addStoryWithMedia,
     getUserActiveStories,
+    syncFromServer: _syncCloudStories,
     openStoryViewer,
     closeStoryViewer,
     openHighlightViewer,

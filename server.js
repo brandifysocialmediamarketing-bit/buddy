@@ -685,6 +685,32 @@ function saveHighlightsStore(store) {
   } catch (e) { }
 }
 
+// ── ACTIVE 24H STORIES PERSISTENCE ──
+const STORIES_FILE = process.env.VERCEL
+  ? path.join('/tmp', 'stories.json')
+  : path.join(ROOT, 'data', 'stories.json');
+
+function loadStoriesStore() {
+  try {
+    if (fs.existsSync(STORIES_FILE)) {
+      const list = JSON.parse(fs.readFileSync(STORIES_FILE, 'utf8') || '[]');
+      if (Array.isArray(list)) {
+        const now = Date.now();
+        return list.filter(s => s && (now - new Date(s.created_at || 0).getTime()) < 24 * 60 * 60 * 1000);
+      }
+    }
+  } catch (e) { }
+  return [];
+}
+
+function saveStoriesStore(list) {
+  try {
+    const dir = path.dirname(STORIES_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(STORIES_FILE, JSON.stringify(list, null, 2), 'utf8');
+  } catch (e) { }
+}
+
 // ── USER POSTS PERSISTENCE ──
 const POSTS_FILE = path.join(ROOT, 'data', 'posts.json');
 function loadPosts() {
@@ -1799,6 +1825,44 @@ function handleRequest(req, res) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: true, supabaseSynced, userKey, incoming, outgoing }));
     })();
+    return;
+  }
+
+  // ── ACTIVE 24H STORIES API (GET / POST /api/users/stories) ──
+  if (reqPath === '/api/users/stories') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    if (req.method === 'GET') {
+      const stories = loadStoriesStore();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ success: true, stories }));
+    }
+
+    getRequestBody(req, (err, payload) => {
+      try {
+        if (err || !payload) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'Invalid story payload' }));
+        }
+        let list = loadStoriesStore();
+        if (payload.action === 'delete' && payload.id) {
+          list = list.filter(s => s.id !== payload.id);
+        } else if (payload.story && payload.story.id) {
+          if (!list.some(s => s.id === payload.story.id)) {
+            list.push(payload.story);
+          }
+        }
+        saveStoriesStore(list);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: true, stories: list }));
+      } catch (e) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: e.message }));
+      }
+    });
     return;
   }
 
