@@ -1,5 +1,5 @@
 // BUDDY Service Worker for PWA Installation & Offline Support
-const CACHE_NAME = 'buddy-cache-v274';
+const CACHE_NAME = 'buddy-cache-v275';
 const URLS_TO_CACHE = [
   './',
   './index.html',
