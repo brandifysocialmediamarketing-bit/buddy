@@ -477,8 +477,16 @@ const ChatManager = (() => {
               changed = true;
             }
           } else {
-            if (existing.unread !== dbUnreadCount) {
-              existing.unread = dbUnreadCount;
+            let effectiveUnread = dbUnreadCount;
+            try {
+              const seenAt = parseInt(localStorage.getItem('buddy_conv_seen_at_' + existing.id + '_' + currentUser.id) || '0', 10);
+              const lastTs = last && last.created_at ? new Date(last.created_at).getTime() : 0;
+              if (seenAt && (!lastTs || lastTs <= seenAt)) {
+                effectiveUnread = 0;
+              }
+            } catch (e) {}
+            if (existing.unread !== effectiveUnread) {
+              existing.unread = effectiveUnread;
               changed = true;
             }
           }
@@ -836,6 +844,11 @@ const ChatManager = (() => {
 
     // Immediately reset unread count and re-render so badge disappears instantly
     conv.unread = 0;
+    try {
+      if (currentUser && currentUser.id) {
+        localStorage.setItem('buddy_conv_seen_at_' + conv.id + '_' + currentUser.id, String(Date.now()));
+      }
+    } catch (e) {}
     _saveCachedConversations();
     _renderChatList();
 

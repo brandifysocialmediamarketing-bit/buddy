@@ -710,19 +710,10 @@ const BuddySupabase = (() => {
     const c = getClient();
     if (!c || !conversationId || !recipientUserOrId) return false;
     try {
-      const excludedIds = new Set();
-      if (typeof recipientUserOrId === 'string') {
-        excludedIds.add(recipientUserOrId);
-      } else if (typeof recipientUserOrId === 'object') {
-        if (recipientUserOrId.id) excludedIds.add(String(recipientUserOrId.id));
-        if (recipientUserOrId.username) {
-          const uname = String(recipientUserOrId.username).trim();
-          const clean = uname.replace(/^@/, '');
-          excludedIds.add(uname);
-          excludedIds.add(clean);
-          excludedIds.add('@' + clean);
-        }
-      }
+      const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const myUuid = typeof recipientUserOrId === 'string'
+        ? (uuidRe.test(recipientUserOrId.trim()) ? recipientUserOrId.trim() : '')
+        : (recipientUserOrId && recipientUserOrId.id && uuidRe.test(String(recipientUserOrId.id).trim()) ? String(recipientUserOrId.id).trim() : '');
 
       let query = c
         .from('messages')
@@ -730,9 +721,9 @@ const BuddySupabase = (() => {
         .eq('conversation_id', conversationId)
         .eq('seen', false);
 
-      excludedIds.forEach(eid => {
-        if (eid) query = query.neq('sender_id', eid);
-      });
+      if (myUuid) {
+        query = query.neq('sender_id', myUuid);
+      }
 
       const { error } = await query;
       if (error) {
