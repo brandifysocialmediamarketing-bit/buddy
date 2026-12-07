@@ -628,7 +628,7 @@
               <div class="iph-avatar-circle" style="background:${user.avatar_color || '#f43f5e'};">
                 ${user.avatar ? `<img src="${user.avatar}" alt="${user.name}" />` : initial}
               </div>
-              ${isMe ? `<div class="iph-avatar-badge-add" onclick="event.stopPropagation(); ProfileManager.openAvatarActionSheet();" title="Change photo or story">+</div>` : ''}
+              ${isMe ? `<div class="iph-avatar-badge-add" onclick="event.stopPropagation(); ProfileManager.triggerAddStoryFromAvatar();" title="Add to Story">+</div>` : ''}
             </div>
           </div>
 
