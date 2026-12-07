@@ -15120,28 +15120,34 @@ body.keyboard-visible #auth-screen:not(.hidden) {
 }
 
 @media (max-width: 768px) {
+
   [data-keyboard="open"] #auth-screen .auth-brand-center,
   body.keyboard-visible #auth-screen .auth-brand-center {
     margin-bottom: 6px !important;
   }
+
   [data-keyboard="open"] #auth-screen .auth-brand-center img,
   body.keyboard-visible #auth-screen .auth-brand-center img {
     max-height: 36px !important;
   }
+
   [data-keyboard="open"] #auth-screen .auth-heading,
   body.keyboard-visible #auth-screen .auth-heading {
     font-size: 18px !important;
     margin-bottom: 2px !important;
   }
+
   [data-keyboard="open"] #auth-screen .auth-sub,
   body.keyboard-visible #auth-screen .auth-sub {
     display: none !important;
   }
+
   [data-keyboard="open"] #auth-screen .auth-card,
   body.keyboard-visible #auth-screen .auth-card {
     padding: 16px 14px !important;
     margin-top: 4px !important;
   }
+
   [data-keyboard="open"] #auth-screen .field-group,
   body.keyboard-visible #auth-screen .field-group {
     margin-bottom: 10px !important;
@@ -15365,7 +15371,8 @@ body.keyboard-visible .composer {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  padding: 42px 20px 10px !important; /* Generous headroom for floating thought bubble so it never clips */
+  padding: 42px 20px 10px !important;
+  /* Generous headroom for floating thought bubble so it never clips */
 }
 
 .iph-avatar-col {
@@ -16666,8 +16673,15 @@ body.keyboard-visible .composer {
 }
 
 @keyframes popInSheet {
-  from { opacity: 0; transform: scale(0.92); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .ius-avatar-wrap {
@@ -17546,9 +17560,11 @@ body.keyboard-visible .composer {
 #insta-profile-overlay {
   z-index: 100050 !important;
 }
+
 #insta-social-list-overlay {
   z-index: 100070 !important;
 }
+
 #insta-edit-profile-overlay,
 #insta-create-post-overlay,
 #insta-archive-overlay,
@@ -17556,9 +17572,11 @@ body.keyboard-visible .composer {
 #add-story-modal-overlay {
   z-index: 100080 !important;
 }
+
 #insta-post-detail-overlay {
   z-index: 100085 !important;
 }
+
 #insta-avatar-action-overlay,
 #insta-note-composer-overlay,
 #insta-note-options-overlay,
@@ -17574,6 +17592,7 @@ body.keyboard-visible .composer {
   align-items: center !important;
   justify-content: center !important;
 }
+
 #insta-avatar-action-overlay.hidden,
 #insta-note-composer-overlay.hidden,
 #insta-note-options-overlay.hidden,
@@ -18099,6 +18118,7 @@ body {
 }
 
 @media (max-width: 640px) {
+
   .iph-desktop-uname-row,
   .iph-desktop-name,
   .iph-meta-desktop {
@@ -18192,7 +18212,7 @@ body {
   gap: 10px !important;
 }
 
-.radar-dish-header > div:last-child {
+.radar-dish-header>div:last-child {
   display: flex !important;
   flex-wrap: wrap !important;
   width: 100% !important;
@@ -18237,6 +18257,7 @@ body {
 }
 
 @media (min-width: 641px) {
+
   .modal-sheet,
   .insta-social-list-sheet,
   .insta-edit-sheet,
