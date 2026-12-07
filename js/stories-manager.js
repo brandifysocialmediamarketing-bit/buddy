@@ -217,11 +217,13 @@ const StoriesManager = (() => {
       userMap.get(s.user_id).stories.push(s);
     });
 
-    const myStoriesObj = userMap.get(currentUser.id);
-    const myStories = myStoriesObj ? myStoriesObj.stories : [];
+    const myStories = getUserActiveStories(currentUser.id, currentUser.username);
+    const myIds = new Set(myStories.map(s => s.id));
 
     // Filter other friends' stories
-    const friendGroups = Array.from(userMap.values()).filter(g => g.user_id !== currentUser.id);
+    const friendGroups = Array.from(userMap.values()).filter(g =>
+      g.user_id !== currentUser.id && !g.stories.every(s => myIds.has(s.id))
+    );
 
     let html = '';
 
@@ -639,6 +641,16 @@ const StoriesManager = (() => {
 
   function closeStoryViewer() {
     _clearStoryTimers();
+    try {
+      const vid = document.getElementById('sv-video-el');
+      if (vid) {
+        vid.pause();
+        vid.removeAttribute('src');
+        vid.load();
+      }
+      const content = document.getElementById('story-viewer-content');
+      if (content) content.innerHTML = '';
+    } catch (e) {}
     state.isHighlightViewer = false;
     state.activeHighlight = null;
     const modal = document.getElementById('story-viewer-modal-overlay');
@@ -940,14 +952,42 @@ const StoriesManager = (() => {
     }
   }
 
-  // ── Auto Progress Segment Timer (5 Seconds per Slide) ──
+  // ── Auto Progress Segment Timer (Full Video Duration or 5s for Photo/Text) ──
   function _startStoryProgressTimer() {
-    const DURATION = 5000;
     const INTERVAL = 50;
+    const fillBar = document.getElementById(`sv-prog-${state.currentStoryIndex}`);
+    const videoEl = document.getElementById('sv-video-el');
+
+    const advanceSlide = () => {
+      clearInterval(state.progressInterval);
+      if (state.currentStoryIndex < state.activeUserStories.length - 1) {
+        state.currentStoryIndex++;
+        _renderCurrentStorySlide();
+      } else {
+        closeStoryViewer();
+        renderRail();
+      }
+    };
+
+    if (videoEl) {
+      videoEl.onended = advanceSlide;
+      state.progressInterval = setInterval(() => {
+        if (state.isPaused) return;
+        const dur = videoEl.duration;
+        if (dur && isFinite(dur) && dur > 0) {
+          const pct = Math.min(100, (videoEl.currentTime / dur) * 100);
+          if (fillBar) fillBar.style.width = pct + '%';
+          if (videoEl.ended || videoEl.currentTime >= dur - 0.08) {
+            advanceSlide();
+          }
+        }
+      }, INTERVAL);
+      return;
+    }
+
+    const DURATION = 5000;
     const totalTicks = DURATION / INTERVAL;
     let ticks = 0;
-
-    const fillBar = document.getElementById(`sv-prog-${state.currentStoryIndex}`);
 
     state.progressInterval = setInterval(() => {
       if (state.isPaused) return;
@@ -957,15 +997,7 @@ const StoriesManager = (() => {
       if (fillBar) fillBar.style.width = pct + '%';
 
       if (ticks >= totalTicks) {
-        clearInterval(state.progressInterval);
-        // Advance to next slide
-        if (state.currentStoryIndex < state.activeUserStories.length - 1) {
-          state.currentStoryIndex++;
-          _renderCurrentStorySlide();
-        } else {
-          closeStoryViewer();
-          renderRail();
-        }
+        advanceSlide();
       }
     }, INTERVAL);
   }
