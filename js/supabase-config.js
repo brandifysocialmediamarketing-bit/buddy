@@ -367,7 +367,7 @@ const BuddySupabase = (() => {
 
         const lastMsg = lastMsgs && lastMsgs.length > 0 ? lastMsgs[0] : null;
 
-        // Fetch exact unread count (messages sent by peer where seen = false)
+        // Fetch exact unread count (messages within 24h sent by peer where seen = false)
         let unreadCount = 0;
         try {
           const { count } = await c
@@ -376,7 +376,8 @@ const BuddySupabase = (() => {
             .eq('conversation_id', cid)
             .neq('sender_id', userId)
             .eq('seen', false)
-            .neq('body', '[cleared]');
+            .neq('body', '[cleared]')
+            .gte('created_at', cutoff24h);
           unreadCount = count || 0;
         } catch(e) {}
 

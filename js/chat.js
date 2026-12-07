@@ -839,14 +839,10 @@ const ChatManager = (() => {
     _saveCachedConversations();
     _renderChatList();
 
-    // Mark all unseen messages as seen in Supabase database ONLY if accepted / not a pending request AND tab is visible & focused
+    // Mark all unseen messages as seen in Supabase database immediately if accepted & visible
     if (!isPendingReq && !conv.isAI && window.BuddySupabase && currentUser && currentUser.id) {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        setTimeout(() => {
-          if (activeConvId === conv.id && document.visibilityState === 'visible') {
-            BuddySupabase.markConversationMessagesAsSeen(conv.id, currentUser);
-          }
-        }, 1200);
+        BuddySupabase.markConversationMessagesAsSeen(conv.id, currentUser);
       }
     }
 
