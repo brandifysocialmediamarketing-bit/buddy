@@ -468,6 +468,13 @@ const ChatManager = (() => {
               existing.lastMsgTime = timeStr;
               changed = true;
             }
+          } else {
+            if ((existing.messages && existing.messages.length > 0) || existing.lastMsgPreview !== 'Started conversation' || existing.lastMsgTime !== '') {
+              existing.messages = [];
+              existing.lastMsgPreview = 'Started conversation';
+              existing.lastMsgTime = '';
+              changed = true;
+            }
           }
 
           // Exact unread count synchronization:
@@ -961,6 +968,10 @@ const ChatManager = (() => {
               reactions: []
             };
           });
+        if (conv.messages.length === 0) {
+          conv.lastMsgPreview = 'Started conversation';
+          conv.lastMsgTime = '';
+        }
         _renderMessages(conv);
         _saveCachedConversations();
         _renderChatList();
