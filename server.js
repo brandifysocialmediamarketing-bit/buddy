@@ -1012,24 +1012,10 @@ async function createSystemBackup(backupType, clientSnapshot) {
   const backupJson = JSON.stringify(backupObject, null, 2);
   summary.size_bytes = Buffer.byteLength(backupJson, 'utf8');
 
-  // Save locally
   // Save locally (permanent — never auto-prune or delete backups)
   const fileName = `backup-${fileTs}.json`;
   const filePath = path.join(BACKUPS_DIR, fileName);
   fs.writeFileSync(filePath, backupJson, 'utf8');
-
-  // Prune local backups: keep maximum 25
-  try {
-    const files = fs.readdirSync(BACKUPS_DIR)
-      .filter(f => f.startsWith('backup-') && f.endsWith('.json'))
-      .sort()
-      .reverse();
-    if (files.length > 25) {
-      files.slice(25).forEach(f => {
-        try { fs.unlinkSync(path.join(BACKUPS_DIR, f)); } catch (e) { }
-      });
-    }
-  } catch (e) { }
 
   let supabaseSynced = false;
   let supabaseError = null;
@@ -1127,7 +1113,7 @@ function scheduleAutoBackup(reason, clientSnapshot) {
 // Keep Auto-Backup ON: periodic backup every 6 hours (excluding Vercel cold boots)
 if (!process.env.VERCEL) {
   setInterval(() => {
-    createSystemBackup('scheduled_auto_backup').catch(() => { });
+    createSystemBackup('scheduled_auto_backup').catch(() => {});
   }, 6 * 60 * 60 * 1000);
 }
 
@@ -1775,7 +1761,7 @@ function handleRequest(req, res) {
                   target_data: targetClean
                 }),
                 signal: AbortSignal.timeout(4000)
-              }).catch(() => { });
+              }).catch(() => {});
             }
           }
         } catch (e) { }
