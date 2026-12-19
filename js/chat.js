@@ -228,6 +228,7 @@ const ChatManager = (() => {
 
     conv.lastMsgPreview = previewStr;
     conv.lastMsgTime = timeStr;
+    conv.lastMsgTs = m.created_at ? new Date(m.created_at).getTime() : Date.now();
 
     if (!conv.messages) conv.messages = [];
     if (!conv.messages.some(existing => existing.id === m.id)) {
@@ -451,6 +452,7 @@ const ChatManager = (() => {
             unread: (activeConvId === item.conversation_id) ? 0 : dbUnreadCount,
             lastMsgPreview: (isMine ? 'You: ' : '') + previewStr,
             lastMsgTime: timeStr,
+            lastMsgTs: last && last.created_at ? new Date(last.created_at).getTime() : 0,
             messages: []
           };
           conversations.push(existing);
@@ -463,16 +465,19 @@ const ChatManager = (() => {
           existing.status = item.peer.status || 'Active now';
           if (last) {
             const formattedPreview = (isMine ? 'You: ' : '') + previewStr;
-            if (existing.lastMsgPreview !== formattedPreview || existing.lastMsgTime !== timeStr) {
+            const ts = last.created_at ? new Date(last.created_at).getTime() : 0;
+            if (existing.lastMsgPreview !== formattedPreview || existing.lastMsgTime !== timeStr || (ts && existing.lastMsgTs !== ts)) {
               existing.lastMsgPreview = formattedPreview;
               existing.lastMsgTime = timeStr;
+              if (ts) existing.lastMsgTs = ts;
               changed = true;
             }
           } else {
-            if ((existing.messages && existing.messages.length > 0) || existing.lastMsgPreview !== 'Started conversation' || existing.lastMsgTime !== '') {
+            if ((existing.messages && existing.messages.length > 0) || existing.lastMsgPreview !== 'Started conversation' || existing.lastMsgTime !== '' || existing.lastMsgTs) {
               existing.messages = [];
               existing.lastMsgPreview = 'Started conversation';
               existing.lastMsgTime = '';
+              existing.lastMsgTs = 0;
               changed = true;
             }
           }
@@ -641,6 +646,9 @@ const ChatManager = (() => {
     filtered.sort((a, b) => {
       if (a.pinned && !b.pinned) return -1;
       if (!a.pinned && b.pinned) return 1;
+      const tsA = Number(a.lastMsgTs) || 0;
+      const tsB = Number(b.lastMsgTs) || 0;
+      if (tsB !== tsA) return tsB - tsA;
       return 0;
     });
 
@@ -1010,6 +1018,7 @@ const ChatManager = (() => {
               reactions: []
             };
             conv.messages.push(incoming);
+            conv.lastMsgTs = m.created_at ? new Date(m.created_at).getTime() : Date.now();
             _renderMessages(conv);
             _saveCachedConversations();
             _renderChatList();
@@ -1615,6 +1624,7 @@ const ChatManager = (() => {
       conv.messages = [];
     }
     conv.messages.push(msg);
+    conv.lastMsgTs = Date.now();
     _renderMessages(conv);
     _saveCachedConversations();
     _renderChatList();
@@ -1671,6 +1681,7 @@ const ChatManager = (() => {
       };
 
       conv.messages.push(aiMsg);
+      conv.lastMsgTs = Date.now();
       _renderMessages(conv);
       _saveCachedConversations();
       _renderChatList();
@@ -2770,6 +2781,7 @@ const ChatManager = (() => {
     };
 
     targetConv.messages.push(forwardedMsg);
+    targetConv.lastMsgTs = Date.now();
 
     // If an optional note was entered in "Write a message...", send it right after
     if (noteText) {
