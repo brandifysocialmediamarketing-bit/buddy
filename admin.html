@@ -698,12 +698,22 @@ create policy "Allow delete buddy backups" on public.buddy_system_backups for de
       <div class="panel-header">
         <div>
           <h2 class="panel-title">🛡️ Owner Diagnostic & Event Console</h2>
-          <p class="panel-desc">All server errors AND live user-side errors (JS, API, Network) are logged here in real time.</p>
+          <p class="panel-desc">All server errors AND live user-side errors (JS, API, Network) are logged here in real time. Unsolved errors stay locked until fixed.</p>
         </div>
-        <button class="btn btn-secondary btn-sm" id="clearErrorsBtn">
-          🧹 Clear Logs
-        </button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" id="runFullScanBtn">
+            🔍 Run Full App Scan
+          </button>
+          <button class="btn btn-secondary btn-sm" id="copyAllErrorsBtn">
+            📋 Copy All Errors
+          </button>
+          <button class="btn btn-secondary btn-sm" id="clearErrorsBtn">
+            🧹 Clear Solved Logs
+          </button>
+        </div>
       </div>
+
+      <div id="fullScanSummary" style="display:none; margin-bottom:12px; padding:10px 14px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); font-size:12.5px;"></div>
 
       <div class="console-box" id="consoleBox">
         <div class="console-entry entry-ok">
@@ -769,10 +779,74 @@ create policy "Allow delete buddy backups" on public.buddy_system_backups for de
       });
     });
 
-    // Clear Errors
+    let _latestErrorLogs = [];
+
+    // Run Full App Scan (UI, CSS, JSON, Backend, Backups, 14 Supabase Tables)
+    document.getElementById('runFullScanBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('runFullScanBtn');
+      const sumBox = document.getElementById('fullScanSummary');
+      btn.disabled = true;
+      btn.innerText = '⏳ Scanning App...';
+      try {
+        const res = await fetch('/api/system/full-diagnostics');
+        const data = await res.json();
+        if (data && data.success) {
+          if (sumBox) {
+            sumBox.style.display = 'block';
+            sumBox.innerHTML = (data.checks || []).map(c =>
+              `<span style="display:inline-block; margin:3px 8px 3px 0; padding:4px 9px; border-radius:8px; background:${c.ok ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.18)'}; color:${c.ok ? '#34d399' : '#f87171'}; font-weight:600;">${c.ok ? '✅' : '❌'} ${c.label}</span>`
+            ).join('');
+          }
+          _latestErrorLogs = data.errors || [];
+          renderConsoleLogs(_latestErrorLogs);
+          await fetchHealth();
+        }
+      } catch (e) {
+        alert('❌ Full Scan failed: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '🔍 Run Full App Scan';
+      }
+    });
+
+    // Copy All Errors for Debugging
+    document.getElementById('copyAllErrorsBtn').addEventListener('click', () => {
+      const btn = document.getElementById('copyAllErrorsBtn');
+      const logs = _latestErrorLogs || [];
+      const text = logs.length === 0
+        ? 'BUDDY App Diagnostics: 0 errors (All systems healthy).'
+        : logs.map((l, idx) => {
+            const st = l.status === 'solved' ? 'SOLVED' : 'ACTIVE';
+            const occ = l.occurrences > 1 ? ` (x${l.occurrences})` : '';
+            return `${idx + 1}. [${st}] [${l.type}]${occ} ${l.message} (${new Date(l.timestamp).toLocaleString()})${l.details ? ' | Details: ' + l.details : ''}`;
+          }).join('\n');
+      navigator.clipboard.writeText(text).then(() => {
+        btn.innerText = '✅ Copied!';
+        setTimeout(() => { btn.innerText = '📋 Copy All Errors'; }, 2000);
+      }).catch(() => {
+        prompt('Copy errors:', text);
+      });
+    });
+
+    window.resolveErrorLog = async function(id) {
+      try {
+        await fetch('/api/system/errors/resolve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id })
+        });
+        fetchHealth();
+      } catch (e) { }
+    };
+
+    // Clear ONLY Solved Errors (Active errors cannot be cleared until solved)
     document.getElementById('clearErrorsBtn').addEventListener('click', async () => {
       try {
-        await fetch('/api/system/errors/clear', { method: 'POST' });
+        const res = await fetch('/api/system/errors/clear', { method: 'POST' });
+        const data = await res.json();
+        if (data && data.remainingActive > 0) {
+          alert(`⚠️ ${data.remainingActive} active error(s) abhi solve nahi hue hain, isliye wo clear nahi kiye gaye. Sirf solved logs clear hue.`);
+        }
         fetchHealth();
       } catch (e) { }
     });
@@ -870,17 +944,20 @@ create policy "Allow delete buddy backups" on public.buddy_system_backups for de
 
         // 4. Errors & Diagnostics
         const errs = data.errors || { count: 0, recent: [] };
+        const allLogs = errs.recent || [];
+        _latestErrorLogs = allLogs;
+        const activeErrs = allLogs.filter(e => e.status !== 'solved');
         const errDot = document.getElementById('errDot');
         const errText = document.getElementById('errCountText');
-        if (errs.count > 0) {
+        if (activeErrs.length > 0) {
           errDot.className = 'status-dot dot-warning';
-          errText.innerHTML = '<span style="color: var(--warning)">' + errs.count + '</span> <span class="metric-sub">alerts</span>';
+          errText.innerHTML = '<span style="color: var(--warning)">' + activeErrs.length + '</span> <span class="metric-sub">active (' + allLogs.length + ' total)</span>';
         } else {
           errDot.className = 'status-dot dot-online';
-          errText.innerHTML = '0 <span class="metric-sub">issues</span>';
+          errText.innerHTML = '0 <span class="metric-sub">' + (allLogs.length > 0 ? allLogs.length + ' solved' : 'issues') + '</span>';
         }
 
-        renderConsoleLogs(errs.recent || []);
+        renderConsoleLogs(allLogs);
 
       } catch (err) {
         document.getElementById('sbDot').className = 'status-dot dot-offline';
@@ -891,17 +968,29 @@ create policy "Allow delete buddy backups" on public.buddy_system_backups for de
     // Render Logs in Console Box
     function renderConsoleLogs(logs) {
       const box = document.getElementById('consoleBox');
-      if (logs.length === 0) {
+      if (!logs || logs.length === 0) {
         box.innerHTML = '<div class="console-entry entry-ok"><span class="entry-time">[STATUS]</span><span class="entry-msg">All systems healthy. No errors logged.</span></div>';
         return;
       }
       box.innerHTML = logs.map(l => {
-        const time = new Date(l.timestamp).toLocaleTimeString();
-        const typeClass = (l.type && l.type.includes('FAIL')) || (l.type && l.type.includes('DISCONNECT')) ? 'entry-error' : 'entry-warning';
+        const time = new Date(l.lastSeen || l.timestamp).toLocaleTimeString();
+        const isSolved = l.status === 'solved';
+        const typeClass = isSolved
+          ? 'entry-ok'
+          : ((l.type && (l.type.includes('FAIL') || l.type.includes('ERROR') || l.type.includes('DISCONNECT'))) ? 'entry-error' : 'entry-warning');
+        const statusBadge = isSolved
+          ? '<span style="background:rgba(16,185,129,0.2);color:#34d399;padding:1px 6px;border-radius:5px;font-size:10px;font-weight:700;margin-right:6px;">✅ SOLVED</span>'
+          : '<span style="background:rgba(239,68,68,0.22);color:#f87171;padding:1px 6px;border-radius:5px;font-size:10px;font-weight:700;margin-right:6px;">🔴 ACTIVE</span>';
+        const occBadge = l.occurrences > 1 ? ` <span style="opacity:0.75;">(×${l.occurrences})</span>` : '';
+        const solveBtn = !isSolved
+          ? `<button type="button" onclick="resolveErrorLog('${l.id}')" style="margin-left:auto;background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35);border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;">Mark Solved</button>`
+          : '';
         return `
-          <div class="console-entry ${typeClass}">
+          <div class="console-entry ${typeClass}" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="entry-time">[${time}]</span>
-            <span class="entry-msg"><strong>${l.type}:</strong> ${l.message}</span>
+            ${statusBadge}
+            <span class="entry-msg"><strong>${l.type}:</strong> ${l.message}${occBadge}</span>
+            ${solveBtn}
           </div>
         `;
       }).join('');
