@@ -1107,6 +1107,22 @@ const StoriesManager = (() => {
           : `<img src="${_storyForHighlight.media_url}" alt="Story" style="width:42px;height:42px;border-radius:10px;object-fit:cover;flex-shrink:0;" />`)
       : `<div style="width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;background:${_storyForHighlight.bg_gradient || 'linear-gradient(135deg,#f43f5e,#f59e0b)'};">✨</div>`;
 
+    const _renderSmallHlCover = (h) => {
+      const first = Array.isArray(h.stories) && h.stories[0] ? h.stories[0] : null;
+      const cov = (h.cover && h.cover !== '✨') ? h.cover : (first && first.media_url ? first.media_url : '');
+      if (cov && (cov.startsWith('data:video/') || /\.(mp4|webm|mov)(\?|$)/i.test(cov))) {
+        return `<video src="${cov}" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></video>`;
+      }
+      if (cov && (cov.startsWith('http') || cov.startsWith('data:'))) {
+        return `<img src="${cov}" alt="${_escapeHtml(h.title)}" />`;
+      }
+      if (first && first.type === 'text' && first.text_content) {
+        const bg = first.bg_gradient || 'linear-gradient(135deg,#f43f5e,#f59e0b)';
+        return `<div style="width:100%;height:100%;border-radius:50%;background:${bg};display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff;padding:4px;text-align:center;line-height:1.1;overflow:hidden;">${_escapeHtml(first.text_content.slice(0, 18))}</div>`;
+      }
+      return `<span>${h.cover || '✨'}</span>`;
+    };
+
     body.innerHTML = `
       <div class="ia-hl-rail">
         <div class="ia-hl-item" id="ia-btn-new-hl" title="Create New Highlight">
@@ -1116,7 +1132,7 @@ const StoriesManager = (() => {
         ${highlights.map(h => `
           <div class="ia-hl-item" onclick="StoriesManager.addCurrentStoryToExistingHighlight('${h.id}')" title="Add to ${h.title}">
             <div class="ia-hl-circle">
-              ${h.cover ? (h.cover.startsWith('http') || h.cover.startsWith('data:') ? `<img src="${h.cover}" alt="${h.title}" />` : `<span>${h.cover}</span>`) : '✨'}
+              ${_renderSmallHlCover(h)}
             </div>
             <span class="ia-hl-label">${_escapeHtml(h.title)}</span>
           </div>
@@ -1195,6 +1211,17 @@ const StoriesManager = (() => {
     const titleEl = document.getElementById('iho-highlight-title');
     if (titleEl && state.activeHighlight) {
       titleEl.textContent = `"${state.activeHighlight.title}" Options`;
+    }
+    const editBtn = document.getElementById('iho-btn-edit-hl');
+    if (editBtn) {
+      editBtn.onclick = () => {
+        const hlId = state.activeHighlight?.id;
+        closeHighlightOptionsSheet();
+        closeStoryViewer();
+        if (hlId && window.ProfileManager && typeof window.ProfileManager.openEditHighlightModal === 'function') {
+          window.ProfileManager.openEditHighlightModal(hlId);
+        }
+      };
     }
     const delBtn = document.getElementById('iho-btn-delete-hl');
     if (delBtn) {
