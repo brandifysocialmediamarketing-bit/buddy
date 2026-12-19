@@ -457,6 +457,34 @@ create policy "Allow delete follow_requests" on public.follow_requests for delet
 
 alter publication supabase_realtime add table public.follow_requests;
 
+-- ========================================================
+-- 16. FULL APP BACKUPS (App UI/Backend + Users, NO Chat Messages)
+-- ========================================================
+create table if not exists public.buddy_app_backups (
+  id uuid default gen_random_uuid() primary key,
+  backup_id text unique not null,
+  backup_type text default 'auto_backup',
+  app_version text default 'v284',
+  app_data jsonb not null default '{}'::jsonb,
+  users_data jsonb not null default '[]'::jsonb,
+  summary jsonb not null default '{}'::jsonb,
+  auto_backup_enabled boolean default true,
+  excludes_chat_messages boolean default true,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+create index if not exists idx_buddy_app_backups_created_at on public.buddy_app_backups(created_at desc);
+alter table public.buddy_app_backups enable row level security;
+
+drop policy if exists "Allow read buddy_app_backups" on public.buddy_app_backups;
+create policy "Allow read buddy_app_backups" on public.buddy_app_backups for select using (true);
+drop policy if exists "Allow insert buddy_app_backups" on public.buddy_app_backups;
+create policy "Allow insert buddy_app_backups" on public.buddy_app_backups for insert with check (true);
+drop policy if exists "Allow update buddy_app_backups" on public.buddy_app_backups;
+create policy "Allow update buddy_app_backups" on public.buddy_app_backups for update using (true);
+drop policy if exists "Allow delete buddy_app_backups" on public.buddy_app_backups;
+create policy "Allow delete buddy_app_backups" on public.buddy_app_backups for delete using (true);
+
 
 
 
