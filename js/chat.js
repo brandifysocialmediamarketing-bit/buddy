@@ -390,8 +390,7 @@ const ChatManager = (() => {
       username: '@buddy_ai',
       color: 'linear-gradient(135deg, #6366F1 0%, #EC4899 100%)',
       status: 'Online • AI Companion',
-      pinned: false,
-      lastMsgTs: 1,
+      pinned: true,
       accent: 'rose',
       unread: 0,
       messages: [
@@ -645,10 +644,12 @@ const ChatManager = (() => {
     });
 
     filtered.sort((a, b) => {
-      const aPinned = a.pinned && !(a.id === 'buddy_ai' && !localStorage.getItem('buddy_ai_user_pinned'));
-      const bPinned = b.pinned && !(b.id === 'buddy_ai' && !localStorage.getItem('buddy_ai_user_pinned'));
-      if (aPinned && !bPinned) return -1;
-      if (!aPinned && bPinned) return 1;
+      const aAI = Boolean(a.isAI || a.id === 'buddy_ai');
+      const bAI = Boolean(b.isAI || b.id === 'buddy_ai');
+      if (aAI && !bAI) return -1;
+      if (!aAI && bAI) return 1;
+      if (a.pinned && !b.pinned) return -1;
+      if (!a.pinned && b.pinned) return 1;
       const tsA = Number(a.lastMsgTs) || 0;
       const tsB = Number(b.lastMsgTs) || 0;
       if (tsB !== tsA) return tsB - tsA;
