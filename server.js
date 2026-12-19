@@ -775,19 +775,70 @@ if (!fs.existsSync(BACKUPS_DIR)) {
   try { fs.mkdirSync(BACKUPS_DIR, { recursive: true }); } catch (e) { }
 }
 
-const systemErrors = [];
-function logSystemError(type, message, details) {
+const DIAGNOSTICS_FILE = process.env.VERCEL
+  ? path.join('/tmp', 'diagnostics-log.json')
+  : path.join(ROOT, 'data', 'diagnostics-log.json');
+
+let systemErrors = [];
+try {
+  if (fs.existsSync(DIAGNOSTICS_FILE)) {
+    const loaded = JSON.parse(fs.readFileSync(DIAGNOSTICS_FILE, 'utf8') || '[]');
+    if (Array.isArray(loaded)) systemErrors = loaded;
+  }
+} catch (e) { systemErrors = []; }
+
+function _saveSystemErrors() {
+  try {
+    const dir = path.dirname(DIAGNOSTICS_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(DIAGNOSTICS_FILE, JSON.stringify(systemErrors.slice(0, 100), null, 2), 'utf8');
+  } catch (e) { }
+}
+
+function logSystemError(type, message, details, checkKey) {
+  const normType = type || 'SYSTEM_WARNING';
+  const normMsg = String(message || 'Unknown error');
+  const existing = systemErrors.find(e =>
+    e.status === 'active' &&
+    ((checkKey && e.checkKey === checkKey) || (e.type === normType && e.message === normMsg))
+  );
+  if (existing) {
+    existing.occurrences = (existing.occurrences || 1) + 1;
+    existing.lastSeen = new Date().toISOString();
+    if (details) existing.details = typeof details === 'object' ? JSON.stringify(details) : String(details);
+    _saveSystemErrors();
+    return existing;
+  }
   const errEntry = {
     id: 'err_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
     timestamp: new Date().toISOString(),
-    type: type || 'SYSTEM_WARNING',
-    message: String(message || 'Unknown error'),
-    details: details ? (typeof details === 'object' ? JSON.stringify(details) : String(details)) : null
+    lastSeen: new Date().toISOString(),
+    type: normType,
+    message: normMsg,
+    details: details ? (typeof details === 'object' ? JSON.stringify(details) : String(details)) : null,
+    checkKey: checkKey || null,
+    status: 'active',
+    occurrences: 1,
+    solvedAt: null
   };
   systemErrors.unshift(errEntry);
-  if (systemErrors.length > 50) systemErrors.pop();
+  if (systemErrors.length > 100) systemErrors.pop();
+  _saveSystemErrors();
   console.error(`⚠️ [BUDDY Sentinel] [${errEntry.type}] ${errEntry.message}`);
   return errEntry;
+}
+
+function resolveSystemErrorsByKey(checkKey) {
+  let changed = false;
+  systemErrors.forEach(e => {
+    if (e.status === 'active' && e.checkKey === checkKey) {
+      e.status = 'solved';
+      e.solvedAt = new Date().toISOString();
+      changed = true;
+    }
+  });
+  if (changed) _saveSystemErrors();
+  return changed;
 }
 
 const supabaseHealth = {
@@ -1343,15 +1394,146 @@ function handleRequest(req, res) {
     return;
   }
 
-  // POST /api/system/errors/clear
+  // GET /api/system/full-diagnostics (Scans UI, JSON, CSS, Backend, Backups & all 14 Supabase Tables)
+  if (reqPath === '/api/system/full-diagnostics') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    (async () => {
+      const checks = [];
+      const recordCheck = (key, label, ok, errType, errMsg) => {
+        checks.push({ key, label, ok, message: ok ? 'Healthy' : errMsg });
+        if (ok) {
+          resolveSystemErrorsByKey(key);
+        } else {
+          logSystemError(errType, errMsg, null, key);
+        }
+      };
+
+      // 1. UI / HTML local asset check
+      try {
+        const htmlPath = path.join(ROOT, 'index.html');
+        const html = fs.readFileSync(htmlPath, 'utf8');
+        const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]).filter(u => !u.startsWith('http') && !u.startsWith('#') && !u.startsWith('data:'));
+        const missing = refs.map(r => r.split('?')[0]).filter(c => !fs.existsSync(path.join(ROOT, c)));
+        recordCheck('ui_html_refs', `UI Assets (${refs.length} refs)`, missing.length === 0, 'UI_ASSET_ERROR', `Missing files in index.html: ${missing.join(', ')}`);
+      } catch (e) {
+        recordCheck('ui_html_refs', 'UI Assets', false, 'UI_ASSET_ERROR', e.message);
+      }
+
+      // 2. CSS brace balance check
+      try {
+        const css = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
+        const o = (css.match(/\{/g) || []).length;
+        const cl = (css.match(/\}/g) || []).length;
+        recordCheck('ui_css_braces', `CSS Syntax (${o}/${cl} braces)`, o === cl, 'UI_CSS_ERROR', `Unbalanced braces in css/style.css: ${o} open vs ${cl} close`);
+      } catch (e) {
+        recordCheck('ui_css_braces', 'CSS Syntax', false, 'UI_CSS_ERROR', e.message);
+      }
+
+      // 3. JSON configs & data files
+      try {
+        const jsonFiles = ['package.json', 'manifest.json', 'vercel.json', 'capacitor.config.json', 'data/registered-users.json', 'data/social-graph.json', 'data/posts.json'];
+        const bad = [];
+        jsonFiles.forEach(f => {
+          const fp = path.join(ROOT, f);
+          if (fs.existsSync(fp)) {
+            try { JSON.parse(fs.readFileSync(fp, 'utf8')); } catch (je) { bad.push(`${f}: ${je.message}`); }
+          }
+        });
+        recordCheck('backend_json_files', 'JSON Config & Data Files', bad.length === 0, 'BACKEND_JSON_ERROR', bad.join('; '));
+      } catch (e) {
+        recordCheck('backend_json_files', 'JSON Config & Data Files', false, 'BACKEND_JSON_ERROR', e.message);
+      }
+
+      // 4. All 14 Supabase tables
+      const sbTables = ['profiles', 'conversations', 'conversation_members', 'messages', 'message_reactions', 'user_follows', 'follow_requests', 'user_posts', 'stories', 'tapes', 'radar_buddies', 'buddy_quizzes', 'buddy_quiz_attempts', 'buddy_app_backups'];
+      const failedTables = [];
+      await Promise.all(sbTables.map(async (t) => {
+        try {
+          const r = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/${t}?limit=1`, {
+            headers: { 'apikey': SUPABASE_CONFIG.anonKey, 'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}` },
+            signal: AbortSignal.timeout(5000)
+          });
+          if (!r.ok) failedTables.push(`${t} (HTTP ${r.status})`);
+        } catch (te) {
+          failedTables.push(`${t} (${te.message})`);
+        }
+      }));
+      recordCheck('supabase_tables', `Supabase Tables (${sbTables.length - failedTables.length}/${sbTables.length})`, failedTables.length === 0, 'SUPABASE_TABLE_ERROR', `Failed tables: ${failedTables.join(', ')}`);
+
+      // 5. Permanent Cloud Backup check
+      try {
+        const bRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/buddy_app_backups?select=backup_id,created_at&order=created_at.desc&limit=1`, {
+          headers: { 'apikey': SUPABASE_CONFIG.anonKey, 'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}` },
+          signal: AbortSignal.timeout(5000)
+        });
+        const bRows = bRes.ok ? await bRes.json() : [];
+        const hasBackup = Array.isArray(bRows) && bRows.length > 0;
+        recordCheck('cloud_backup', 'Permanent Cloud Backup', hasBackup, 'BACKUP_ERROR', hasBackup ? '' : 'No backup found in buddy_app_backups');
+      } catch (be) {
+        recordCheck('cloud_backup', 'Permanent Cloud Backup', false, 'BACKUP_ERROR', be.message);
+      }
+
+      const activeCount = systemErrors.filter(e => e.status === 'active').length;
+      const solvedCount = systemErrors.filter(e => e.status === 'solved').length;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        success: true,
+        checks,
+        activeCount,
+        solvedCount,
+        errors: systemErrors
+      }));
+    })();
+    return;
+  }
+
+  // POST /api/system/errors/resolve (Mark an error as solved)
+  if (reqPath === '/api/system/errors/resolve') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    getRequestBody(req, (err, body) => {
+      const id = body && body.id ? String(body.id) : '';
+      let updated = false;
+      systemErrors.forEach(e => {
+        if (e.status === 'active' && (!id || e.id === id)) {
+          e.status = 'solved';
+          e.solvedAt = new Date().toISOString();
+          updated = true;
+        }
+      });
+      if (updated) _saveSystemErrors();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ success: true, updated }));
+    });
+    return;
+  }
+
+  // POST /api/system/errors/clear (Clears ONLY solved errors; active unsolved errors stay locked!)
   if (reqPath === '/api/system/errors/clear') {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
-    systemErrors.length = 0;
+    const before = systemErrors.length;
+    const activeOnly = systemErrors.filter(e => e.status !== 'solved');
+    const clearedCount = before - activeOnly.length;
+    systemErrors = activeOnly;
+    _saveSystemErrors();
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ success: true, message: 'Error log cleared' }));
+    return res.end(JSON.stringify({
+      success: true,
+      clearedCount,
+      remainingActive: activeOnly.length,
+      message: activeOnly.length > 0
+        ? `Cleared ${clearedCount} solved log(s). ${activeOnly.length} active error(s) kept until fixed!`
+        : 'All solved logs cleared.'
+    }));
   }
 
   // Search Registered Users API (GET /api/users/search?q=...)
