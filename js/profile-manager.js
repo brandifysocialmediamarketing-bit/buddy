@@ -2729,6 +2729,56 @@
           input.value = '';
         }
 
+        function triggerHighlightMediaUpload() {
+          let inp = document.getElementById('ich-media-file-input');
+          if (!inp) {
+            inp = document.createElement('input');
+            inp.type = 'file';
+            inp.id = 'ich-media-file-input';
+            inp.accept = 'image/*,video/*';
+            inp.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px;';
+            inp.onchange = (e) => handleHighlightMediaUpload(e.target);
+            document.body.appendChild(inp);
+          }
+          inp.click();
+        }
+
+        function handleHighlightMediaUpload(input) {
+          if (!input || !input.files || !input.files[0]) return;
+          const file = input.files[0];
+          const isVid = file.type.startsWith('video');
+          const reader = new FileReader();
+          reader.onload = async (ev) => {
+            const rawUrl = ev.target.result;
+            const finalUrl = isVid ? rawUrl : await _compressAvatarDataUrl(rawUrl, 1080, 0.82);
+            const me = _getCurrentUser();
+            const newStory = {
+              id: 'hl_story_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+              user_id: me.id,
+              user_name: me.name || 'User',
+              user_username: me.username || '',
+              user_avatar: me.avatar || '',
+              user_color: me.color || '#6366F1',
+              type: isVid ? 'video' : 'photo',
+              media_url: finalUrl,
+              text_content: '',
+              caption: '',
+              created_at: new Date().toISOString()
+            };
+            // Save into user's story archive so it persists as a candidate
+            try {
+              const archKey = 'buddy_story_archive_' + me.id;
+              const arch = JSON.parse(localStorage.getItem(archKey) || '[]');
+              arch.unshift(newStory);
+              localStorage.setItem(archKey, JSON.stringify(arch));
+            } catch (e) { }
+            _selectedStoryIds.add(newStory.id);
+            _renderCreateHighlightContent(_getHighlightCandidateStories(me));
+          };
+          reader.readAsDataURL(file);
+          input.value = '';
+        }
+
         function _renderCreateHighlightContent(archiveList) {
           const container = document.getElementById('insta-create-hl-modal-content');
           if (!container) return;
@@ -2741,12 +2791,13 @@
           <button type="button" class="ich-action-btn" id="ich-btn-next" onclick="ProfileManager.stepTwoHighlightModal()" ${_selectedStoryIds.size === 0 ? 'style="opacity:0.4; pointer-events:none;"' : ''}>Next</button>
         </div>
         <div class="ich-archive-grid">
+          <div class="ich-archive-cell" onclick="ProfileManager.triggerHighlightMediaUpload()" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,0.06);border:1.5px dashed rgba(255,255,255,0.28);cursor:pointer;" title="Upload photo or video">
+            <span style="font-size:24px;line-height:1;">+</span>
+            <span style="font-size:11px;font-weight:600;color:rgba(255,255,255,0.8);text-align:center;padding:0 6px;">Add Photo</span>
+          </div>
           ${archiveList.length === 0 ? `
-            <div style="grid-column: 1 / -1; padding: 40px 20px; text-align: center; color: rgba(255,255,255,0.65); font-size: 14px;">
-              No stories yet.<br/>Add a story first, then add it to Highlights!
-              <div style="margin-top:14px;">
-                <button type="button" class="btn-primary" style="padding:8px 16px; border-radius:10px; font-size:13px;" onclick="ProfileManager.closeCreateHighlightModal(); ProfileManager.triggerAddStoryFromAvatar();">+ Add Story</button>
-              </div>
+            <div style="grid-column: span 2; padding: 28px 12px; text-align: center; color: rgba(255,255,255,0.65); font-size: 13px; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+              Tap <strong>+ Add Photo</strong> or add a Story first!
             </div>
           ` : archiveList.map(s => {
               const isSelected = _selectedStoryIds.has(s.id);
@@ -4024,6 +4075,7 @@
     openEditHighlightModal,
     closeCreateHighlightModal,
     triggerHighlightCoverPicker,
+    triggerHighlightMediaUpload,
     toggleStorySelectForHighlight,
     stepTwoHighlightModal,
     stepOneHighlightModal,
