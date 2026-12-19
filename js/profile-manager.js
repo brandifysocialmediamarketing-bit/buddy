@@ -793,6 +793,22 @@
 
     rail.style.display = 'flex';
 
+    const _renderHlCircleCover = (h) => {
+      const first = Array.isArray(h.stories) && h.stories[0] ? h.stories[0] : null;
+      const cov = (h.cover && h.cover !== '✨') ? h.cover : (first && first.media_url ? first.media_url : '');
+      if (cov && (cov.startsWith('data:video/') || /\.(mp4|webm|mov)(\?|$)/i.test(cov))) {
+        return `<video src="${cov}" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;"></video>`;
+      }
+      if (cov && (cov.startsWith('http') || cov.startsWith('data:'))) {
+        return `<img src="${cov}" alt="${_escapeHtml(h.title)}" />`;
+      }
+      if (first && first.type === 'text' && first.text_content) {
+        const bg = first.bg_gradient || 'linear-gradient(135deg,#f43f5e,#f59e0b)';
+        return `<div style="width:100%;height:100%;background:${bg};display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;padding:6px;text-align:center;line-height:1.15;overflow:hidden;">${_escapeHtml(first.text_content.slice(0, 22))}</div>`;
+      }
+      return `<span style="font-size:22px;">${h.cover || '✨'}</span>`;
+    };
+
     rail.innerHTML = `
       ${isMe ? `
         <div class="iph-highlight-item" onclick="ProfileManager.openCreateHighlightModal()" title="New Highlight">
@@ -805,7 +821,7 @@
       ${highlights.map(h => `
         <div class="iph-highlight-item" onclick="ProfileManager.viewHighlight('${h.id}')" title="${_escapeHtml(h.title)}">
           <div class="iph-highlight-circle">
-            ${h.cover ? (h.cover.startsWith('http') || h.cover.startsWith('data:') ? `<img src="${h.cover}" alt="${_escapeHtml(h.title)}" />` : `<span style="font-size:22px;">${h.cover}</span>`) : '✨'}
+            ${_renderHlCircleCover(h)}
           </div>
           <span class="iph-highlight-title">${_escapeHtml(h.title)}</span>
         </div>
@@ -2568,13 +2584,62 @@
 
         let _selectedStoryIds = new Set();
         let _highlightCreationStep = 1;
+        let _editingHighlightId = null;
+        let _customHighlightCover = '';
+        let _editingHighlightTitle = '';
+
+        function _renderCoverPreviewHtml(coverUrl, firstItem) {
+          const cov = coverUrl || (firstItem && firstItem.media_url ? firstItem.media_url : '');
+          if (cov && (cov.startsWith('data:video/') || /\.(mp4|webm|mov)(\?|$)/i.test(cov))) {
+            return `<video src="${cov}" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;"></video>`;
+          }
+          if (cov && (cov.startsWith('http') || cov.startsWith('data:'))) {
+            return `<img src="${cov}" alt="Cover" />`;
+          }
+          if (firstItem && firstItem.type === 'text' && firstItem.text_content) {
+            const bg = firstItem.bg_gradient || 'linear-gradient(135deg,#f43f5e,#f59e0b)';
+            return `<div style="width:100%;height:100%;background:${bg};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;padding:8px;text-align:center;line-height:1.2;overflow:hidden;">${_escapeHtml(firstItem.text_content.slice(0, 32))}</div>`;
+          }
+          return '<span style="font-size:32px;">✨</span>';
+        }
 
         function openCreateHighlightModal() {
           const me = _getCurrentUser();
           const candidates = _getHighlightCandidateStories(me);
 
+          _editingHighlightId = null;
+          _customHighlightCover = '';
+          _editingHighlightTitle = '';
           _selectedStoryIds = new Set();
           _highlightCreationStep = 1;
+          _renderCreateHighlightContent(candidates);
+
+          const overlay = document.getElementById('insta-create-highlight-overlay');
+          if (overlay) {
+            overlay.classList.remove('hidden');
+            overlay.style.display = 'flex';
+          }
+        }
+
+        function openEditHighlightModal(hlId) {
+          const me = _getCurrentUser();
+          const highlights = _getUserHighlights(me.id, me.username);
+          const hl = highlights.find(h => h.id === hlId);
+          if (!hl) return;
+
+          _editingHighlightId = hl.id;
+          _customHighlightCover = (hl.cover && hl.cover !== '✨') ? hl.cover : '';
+          _editingHighlightTitle = hl.title || 'Highlights';
+          _selectedStoryIds = new Set((hl.stories || []).map(s => s.id));
+          _highlightCreationStep = 2;
+
+          const candidates = _getHighlightCandidateStories(me);
+          (hl.stories || []).forEach(s => {
+            if (s && s.id && !candidates.some(c => c.id === s.id)) {
+              candidates.unshift(s);
+            }
+          });
+
           _renderCreateHighlightContent(candidates);
 
           const overlay = document.getElementById('insta-create-highlight-overlay');
@@ -2592,6 +2657,37 @@
           }
           _selectedStoryIds.clear();
           _highlightCreationStep = 1;
+          _editingHighlightId = null;
+          _customHighlightCover = '';
+          _editingHighlightTitle = '';
+        }
+
+        function triggerHighlightCoverPicker() {
+          let inp = document.getElementById('ich-cover-file-input');
+          if (!inp) {
+            inp = document.createElement('input');
+            inp.type = 'file';
+            inp.id = 'ich-cover-file-input';
+            inp.accept = 'image/*';
+            inp.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px;';
+            inp.onchange = (e) => handleHighlightCoverUpload(e.target);
+            document.body.appendChild(inp);
+          }
+          inp.click();
+        }
+
+        function handleHighlightCoverUpload(input) {
+          if (!input || !input.files || !input.files[0]) return;
+          const reader = new FileReader();
+          reader.onload = async (ev) => {
+            _customHighlightCover = await _compressAvatarDataUrl(ev.target.result, 400, 0.85);
+            const titleVal = document.getElementById('ich-name-input')?.value;
+            if (titleVal !== undefined) _editingHighlightTitle = titleVal;
+            const preview = document.getElementById('ich-cover-preview');
+            if (preview) preview.innerHTML = `<img src="${_customHighlightCover}" alt="Cover" />`;
+          };
+          reader.readAsDataURL(input.files[0]);
+          input.value = '';
         }
 
         function _renderCreateHighlightContent(archiveList) {
@@ -2602,13 +2698,16 @@
             container.innerHTML = `
         <div class="ich-header">
           <button type="button" class="ich-action-btn cancel" onclick="ProfileManager.closeCreateHighlightModal()">Cancel</button>
-          <span class="ich-title">Stories Archive</span>
+          <span class="ich-title">${_editingHighlightId ? 'Select Stories' : 'New Highlight'}</span>
           <button type="button" class="ich-action-btn" id="ich-btn-next" onclick="ProfileManager.stepTwoHighlightModal()" ${_selectedStoryIds.size === 0 ? 'style="opacity:0.4; pointer-events:none;"' : ''}>Next</button>
         </div>
         <div class="ich-archive-grid">
           ${archiveList.length === 0 ? `
-            <div style="grid-column: 1 / -1; padding: 40px 20px; text-align: center; color: rgba(255,255,255,0.6); font-size: 14px;">
-              No archived stories yet.<br/>Post a story or photo first to add to Highlights!
+            <div style="grid-column: 1 / -1; padding: 40px 20px; text-align: center; color: rgba(255,255,255,0.65); font-size: 14px;">
+              No stories yet.<br/>Add a story first, then add it to Highlights!
+              <div style="margin-top:14px;">
+                <button type="button" class="btn-primary" style="padding:8px 16px; border-radius:10px; font-size:13px;" onclick="ProfileManager.closeCreateHighlightModal(); ProfileManager.triggerAddStoryFromAvatar();">+ Add Story</button>
+              </div>
             </div>
           ` : archiveList.map(s => {
               const isSelected = _selectedStoryIds.has(s.id);
@@ -2631,23 +2730,31 @@
             // Step 2: Title and Cover Preview
             const me = _getCurrentUser();
             const allCandidates = _getHighlightCandidateStories(me);
+            if (_editingHighlightId) {
+              const hl = _getUserHighlights(me.id, me.username).find(h => h.id === _editingHighlightId);
+              if (hl && Array.isArray(hl.stories)) {
+                hl.stories.forEach(s => {
+                  if (s && s.id && !allCandidates.some(c => c.id === s.id)) allCandidates.push(s);
+                });
+              }
+            }
 
             const selectedItems = allCandidates.filter(s => _selectedStoryIds.has(s.id));
             const firstSelected = selectedItems[0] || {};
-            const coverUrl = firstSelected.media_url || '';
+            const coverUrl = _customHighlightCover || firstSelected.media_url || '';
 
             container.innerHTML = `
         <div class="ich-header">
-          <button type="button" class="ich-action-btn cancel" onclick="ProfileManager.stepOneHighlightModal()">Back</button>
-          <span class="ich-title">New Highlight</span>
+          <button type="button" class="ich-action-btn cancel" onclick="ProfileManager.stepOneHighlightModal()">${_editingHighlightId ? 'Stories' : 'Back'}</button>
+          <span class="ich-title">${_editingHighlightId ? 'Edit Highlight' : 'New Highlight'}</span>
           <button type="button" class="ich-action-btn" onclick="ProfileManager.submitCreateHighlight()">Done</button>
         </div>
         <div class="ich-cover-preview-step">
-          <div class="ich-cover-circle" id="ich-cover-preview">
-            ${coverUrl ? `<img src="${coverUrl}" alt="Cover" />` : '<span style="font-size:32px;">✨</span>'}
+          <div class="ich-cover-circle" id="ich-cover-preview" onclick="ProfileManager.triggerHighlightCoverPicker()" style="cursor:pointer;" title="Change cover photo">
+            ${_renderCoverPreviewHtml(coverUrl, firstSelected)}
           </div>
-          <span style="font-size:13px; color:rgba(255,255,255,0.65); font-weight:600;">Cover Preview</span>
-          <input type="text" class="ich-name-input" id="ich-name-input" placeholder="Highlights" maxlength="20" value="" />
+          <button type="button" style="background:none; border:none; font-size:13px; color:#0095F6; font-weight:700; cursor:pointer; padding:4px 8px;" onclick="ProfileManager.triggerHighlightCoverPicker()">Edit cover</button>
+          <input type="text" class="ich-name-input" id="ich-name-input" placeholder="Highlights" maxlength="20" value="${_escapeHtml(_editingHighlightTitle)}" />
         </div>
       `;
             setTimeout(() => document.getElementById('ich-name-input')?.focus(), 100);
@@ -2661,7 +2768,16 @@
             _selectedStoryIds.add(storyId);
           }
           const me = _getCurrentUser();
-          _renderCreateHighlightContent(_getHighlightCandidateStories(me));
+          const candidates = _getHighlightCandidateStories(me);
+          if (_editingHighlightId) {
+            const hl = _getUserHighlights(me.id, me.username).find(h => h.id === _editingHighlightId);
+            if (hl && Array.isArray(hl.stories)) {
+              hl.stories.forEach(s => {
+                if (s && s.id && !candidates.some(c => c.id === s.id)) candidates.push(s);
+              });
+            }
+          }
+          _renderCreateHighlightContent(candidates);
         }
 
         function stepTwoHighlightModal() {
@@ -2672,9 +2788,20 @@
         }
 
         function stepOneHighlightModal() {
+          const titleVal = document.getElementById('ich-name-input')?.value;
+          if (titleVal !== undefined) _editingHighlightTitle = titleVal;
           _highlightCreationStep = 1;
           const me = _getCurrentUser();
-          _renderCreateHighlightContent(_getHighlightCandidateStories(me));
+          const candidates = _getHighlightCandidateStories(me);
+          if (_editingHighlightId) {
+            const hl = _getUserHighlights(me.id, me.username).find(h => h.id === _editingHighlightId);
+            if (hl && Array.isArray(hl.stories)) {
+              hl.stories.forEach(s => {
+                if (s && s.id && !candidates.some(c => c.id === s.id)) candidates.push(s);
+              });
+            }
+          }
+          _renderCreateHighlightContent(candidates);
         }
 
         function submitCreateHighlight() {
@@ -2683,28 +2810,44 @@
 
           const me = _getCurrentUser();
           const allCandidates = _getHighlightCandidateStories(me);
+          if (_editingHighlightId) {
+            const existingHl = _getUserHighlights(me.id, me.username).find(h => h.id === _editingHighlightId);
+            if (existingHl && Array.isArray(existingHl.stories)) {
+              existingHl.stories.forEach(s => {
+                if (s && s.id && !allCandidates.some(c => c.id === s.id)) allCandidates.push(s);
+              });
+            }
+          }
 
           const chosenStories = allCandidates.filter(s => _selectedStoryIds.has(s.id)).map(s => ({ ...s }));
-          const coverUrl = chosenStories.length > 0 ? (chosenStories[0].media_url || '✨') : '✨';
+          const coverUrl = _customHighlightCover || (chosenStories.length > 0 ? (chosenStories[0].media_url || '') : '');
 
-          const newHl = {
-            id: 'hl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
-            user_id: me.id,
-            user_name: me.name,
-            title: title,
-            cover: coverUrl,
-            stories: chosenStories,
-            created_at: new Date().toISOString()
-          };
-
-          const highlights = _getUserHighlights(me.id);
-          highlights.push(newHl);
+          const highlights = _getUserHighlights(me.id, me.username);
+          if (_editingHighlightId) {
+            const idx = highlights.findIndex(h => h.id === _editingHighlightId);
+            if (idx >= 0) {
+              highlights[idx].title = title;
+              highlights[idx].cover = coverUrl || highlights[idx].cover || '✨';
+              highlights[idx].stories = chosenStories;
+            }
+          } else {
+            highlights.push({
+              id: 'hl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+              user_id: me.id,
+              user_name: me.name,
+              title: title,
+              cover: coverUrl || '✨',
+              stories: chosenStories,
+              created_at: new Date().toISOString()
+            });
+          }
           _saveUserHighlights(me.id, highlights);
 
+          const wasEdit = Boolean(_editingHighlightId);
           closeCreateHighlightModal();
           _renderHighlights(me, true, false);
 
-          if (window.showToast) window.showToast(`✨ Highlight "${title}" added to your profile!`);
+          if (window.showToast) window.showToast(wasEdit ? `✨ Highlight "${title}" updated!` : `✨ Highlight "${title}" added to your profile!`);
         }
 
         function viewHighlight(hlId) {
@@ -3839,7 +3982,9 @@
     shareProfile,
     openSettings,
     openCreateHighlightModal,
+    openEditHighlightModal,
     closeCreateHighlightModal,
+    triggerHighlightCoverPicker,
     toggleStorySelectForHighlight,
     stepTwoHighlightModal,
     stepOneHighlightModal,
