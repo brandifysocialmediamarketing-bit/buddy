@@ -2527,7 +2527,20 @@
           _highlightsMemoryCache[userId] = list;
           try {
             localStorage.setItem('buddy_highlights_' + userId, JSON.stringify(list));
-          } catch (e) { }
+          } catch (e) {
+            // Quota fallback: store without oversized video data URLs in localStorage while keeping full list in memory & server
+            try {
+              const slim = (list || []).map(h => ({
+                ...h,
+                cover: (h.cover && h.cover.length > 400000 && h.cover.startsWith('data:video/')) ? '🎬' : h.cover,
+                stories: (h.stories || []).map(s => ({
+                  ...s,
+                  media_url: (s.media_url && s.media_url.length > 400000 && s.media_url.startsWith('data:video/')) ? '' : s.media_url
+                }))
+              }));
+              localStorage.setItem('buddy_highlights_' + userId, JSON.stringify(slim));
+            } catch (e2) { }
+          }
           const me = _getCurrentUser();
           if (userId === me.id) {
             fetch('/api/users/highlights', {
@@ -2548,7 +2561,17 @@
           const meId = me.id;
           const meUname = (me.username || '').replace(/^@/, '').toLowerCase();
 
-          // 1. Active 24h stories
+          // 1. Active 24h stories (from StoriesManager memory + localStorage + server)
+          if (window.StoriesManager && typeof window.StoriesManager.getUserActiveStories === 'function') {
+            try {
+              window.StoriesManager.getUserActiveStories(meId, me.username).forEach(s => {
+                if (s && s.id && !seenIds.has(s.id)) {
+                  seenIds.add(s.id);
+                  candidates.push(s);
+                }
+              });
+            } catch (e) { }
+          }
           try {
             const activeRaw = JSON.parse(localStorage.getItem('buddy_stories_store_v1') || '[]');
             const now = Date.now();
@@ -2619,6 +2642,14 @@
             overlay.classList.remove('hidden');
             overlay.style.display = 'flex';
           }
+
+          if (window.StoriesManager && typeof window.StoriesManager.syncFromServer === 'function') {
+            window.StoriesManager.syncFromServer().then(() => {
+              if (_highlightCreationStep === 1 && !_editingHighlightId && overlay && !overlay.classList.contains('hidden')) {
+                _renderCreateHighlightContent(_getHighlightCandidateStories(_getCurrentUser()));
+              }
+            }).catch(() => { });
+          }
         }
 
         function openEditHighlightModal(hlId) {
@@ -2646,6 +2677,14 @@
           if (overlay) {
             overlay.classList.remove('hidden');
             overlay.style.display = 'flex';
+          }
+
+          if (window.StoriesManager && typeof window.StoriesManager.syncFromServer === 'function') {
+            window.StoriesManager.syncFromServer().then(() => {
+              if (_highlightCreationStep === 1 && !_editingHighlightId && overlay && !overlay.classList.contains('hidden')) {
+                _renderCreateHighlightContent(_getHighlightCandidateStories(_getCurrentUser()));
+              }
+            }).catch(() => { });
           }
         }
 
@@ -2893,7 +2932,7 @@
             stories: [storyCopy],
             created_at: new Date().toISOString()
           };
-          const highlights = _getUserHighlights(me.id);
+          const highlights = _getUserHighlights(me.id, me.username);
           highlights.push(newHl);
           _saveUserHighlights(me.id, highlights);
           _renderHighlights(me, true, false);
