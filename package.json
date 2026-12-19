@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "build:mobile": "node -e \"const fs=require('fs'),p=require('path');fs.rmSync('www',{recursive:true,force:true});fs.mkdirSync('www',{recursive:true});['index.html','manifest.json'].forEach(f=>fs.copyFileSync(f,p.join('www',f)));['css','js','assets'].forEach(d=>fs.cpSync(d,p.join('www',d),{recursive:true}));console.log('Built www/ for App Store & Play Store');\""
   },
   "keywords": [
     "chat",
