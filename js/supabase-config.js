@@ -354,20 +354,20 @@ const BuddySupabase = (() => {
 
         if (!peerProfile) continue;
 
-        // Fetch last message (only within 24 hours)
-        const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        // Fetch last message (only within 48 hours)
+        const cutoff48h = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
         const { data: lastMsgs } = await c
           .from('messages')
           .select('*')
           .eq('conversation_id', cid)
           .neq('body', '[cleared]')
-          .gte('created_at', cutoff24h)
+          .gte('created_at', cutoff48h)
           .order('created_at', { ascending: false })
           .limit(1);
 
         const lastMsg = lastMsgs && lastMsgs.length > 0 ? lastMsgs[0] : null;
 
-        // Fetch exact unread count (messages within 24h sent by peer where seen = false)
+        // Fetch exact unread count (messages within 48h sent by peer where seen = false)
         let unreadCount = 0;
         try {
           const { count } = await c
@@ -377,7 +377,7 @@ const BuddySupabase = (() => {
             .neq('sender_id', userId)
             .eq('seen', false)
             .neq('body', '[cleared]')
-            .gte('created_at', cutoff24h);
+            .gte('created_at', cutoff48h);
           unreadCount = count || 0;
         } catch(e) {}
 
@@ -403,14 +403,14 @@ const BuddySupabase = (() => {
     const c = getClient();
     if (!c || !conversationId) return [];
     try {
-      // 24-Hour Auto-Expire: Messages older than 24 hours are automatically cleared
-      const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      // 48-Hour Auto-Expire: Messages older than 48 hours are automatically cleared
+      const cutoff48h = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
       const { data, error } = await c
         .from('messages')
         .select('*')
         .eq('conversation_id', conversationId)
         .neq('body', '[cleared]')
-        .gte('created_at', cutoff24h)
+        .gte('created_at', cutoff48h)
         .order('created_at', { ascending: true });
       if (error) {
         console.warn('[BUDDY] fetchMessages error:', error.message);

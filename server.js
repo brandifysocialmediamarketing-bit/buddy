@@ -938,17 +938,64 @@ async function createSystemBackup(backupType, clientSnapshot) {
     logSystemError('BACKUP_READ_QUIZZES', e.message);
   }
 
+  let socialGraph = { followers: {}, following: {} };
+  try { socialGraph = loadSocialGraph(); } catch (e) { }
+
+  let followRequests = [];
+  try { followRequests = loadFollowRequests(); } catch (e) { }
+
+  let userPosts = [];
+  try { userPosts = loadPosts(); } catch (e) { }
+
+  let highlightsStore = {};
+  try { highlightsStore = loadHighlightsStore(); } catch (e) { }
+
+  let activeStories = [];
+  try { activeStories = loadStoriesStore(); } catch (e) { }
+
+  // App UI/Backend config & file manifest (NO chat messages backed up)
+  let appConfig = { app_version: APP_VERSION, ui_files: [], backend_files: [] };
+  try {
+    ['package.json', 'manifest.json', 'vercel.json'].forEach(cf => {
+      const fp = path.join(ROOT, cf);
+      if (fs.existsSync(fp)) appConfig[cf.replace('.json', '')] = JSON.parse(fs.readFileSync(fp, 'utf8'));
+    });
+    const jsDir = path.join(ROOT, 'js');
+    if (fs.existsSync(jsDir)) appConfig.ui_files = fs.readdirSync(jsDir).filter(f => f.endsWith('.js'));
+    appConfig.backend_files = ['server.js', 'sw.js', 'supabase-schema.sql'];
+  } catch (e) { }
+
+  // Explicitly strip any chat messages/conversations from clientSnapshot
+  let cleanSnapshot = null;
+  if (clientSnapshot && typeof clientSnapshot === 'object') {
+    cleanSnapshot = { ...clientSnapshot };
+    delete cleanSnapshot.conversations;
+    delete cleanSnapshot.messages;
+    delete cleanSnapshot.chatHistory;
+  }
+
   const payloadData = {
+    app_config: appConfig,
     registered_users: registeredUsers,
+    social_graph: socialGraph,
+    follow_requests: followRequests,
+    posts: userPosts,
+    highlights: highlightsStore,
+    stories: activeStories,
     games_quizzes: gamesQuizzes,
-    client_snapshot: clientSnapshot || null
+    client_snapshot: cleanSnapshot,
+    excludes_chat_messages: true
   };
 
   const summary = {
     registered_users_count: registeredUsers.length,
+    posts_count: userPosts.length,
+    stories_count: activeStories.length,
     quizzes_count: gamesQuizzes.length,
-    has_client_snapshot: Boolean(clientSnapshot),
-    client_posts_count: (clientSnapshot && Array.isArray(clientSnapshot.posts)) ? clientSnapshot.posts.length : 0,
+    excludes_chat_messages: true,
+    auto_backup_enabled: true,
+    has_client_snapshot: Boolean(cleanSnapshot),
+    client_posts_count: (cleanSnapshot && Array.isArray(cleanSnapshot.posts)) ? cleanSnapshot.posts.length : 0,
     timestamp: ts,
     app_version: APP_VERSION
   };
@@ -986,38 +1033,36 @@ async function createSystemBackup(backupType, clientSnapshot) {
   let supabaseSynced = false;
   let supabaseError = null;
 
-  // Push to Supabase buddy_system_backups table
+  // Push to Supabase buddy_app_backups table (single unified backup table, NO chat messages)
   try {
-    const sbRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/buddy_system_backups`, {
+    const sbRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/buddy_app_backups?on_conflict=backup_id`, {
       method: 'POST',
       headers: {
         'apikey': SUPABASE_CONFIG.anonKey,
         'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
         'Content-Type': 'application/json',
-        'Prefer': 'return=minimal'
+        'Prefer': 'resolution=merge-duplicates,return=minimal'
       },
       body: JSON.stringify({
+        backup_id: backupId,
         backup_type: backupType,
         app_version: APP_VERSION,
-        backup_data: payloadData,
+        app_data: payloadData,
+        users_data: registeredUsers,
         summary,
-        created_by: 'owner',
-        status: 'healthy'
+        auto_backup_enabled: true,
+        excludes_chat_messages: true
       }),
       signal: AbortSignal.timeout(10000)
     });
 
     if (sbRes.ok || sbRes.status === 201) {
       supabaseSynced = true;
-      console.log(`✅ [BUDDY Sentinel] Cloud backup saved to Supabase (ID: ${backupId})`);
+      console.log(`✅ [BUDDY Sentinel] Cloud backup saved to Supabase buddy_app_backups (ID: ${backupId})`);
     } else {
       const errText = await sbRes.text();
       supabaseError = `Supabase HTTP ${sbRes.status}: ${errText.slice(0, 150)}`;
-      if (sbRes.status === 404) {
-        logSystemError('BACKUP_SUPABASE_TABLE_404', 'Table buddy_system_backups not found. Run SQL in Supabase dashboard to enable cloud sync.');
-      } else {
-        logSystemError('BACKUP_SUPABASE_ERROR', supabaseError);
-      }
+      logSystemError('BACKUP_SUPABASE_ERROR', supabaseError);
     }
   } catch (err) {
     supabaseError = err.message;
@@ -1072,10 +1117,17 @@ let autoBackupTimer = null;
 function scheduleAutoBackup(reason, clientSnapshot) {
   clearTimeout(autoBackupTimer);
   autoBackupTimer = setTimeout(() => {
-    createSystemBackup(reason || 'update_event', clientSnapshot).catch(e => {
+    createSystemBackup(reason || 'auto_backup', clientSnapshot).catch(e => {
       logSystemError('AUTO_BACKUP_FAIL', e.message);
     });
   }, 4000);
+}
+
+// Keep Auto-Backup ON: periodic backup every 6 hours (excluding Vercel cold boots)
+if (!process.env.VERCEL) {
+  setInterval(() => {
+    createSystemBackup('scheduled_auto_backup').catch(() => {});
+  }, 6 * 60 * 60 * 1000);
 }
 
 function handleRequest(req, res) {

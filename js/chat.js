@@ -958,8 +958,8 @@ const ChatManager = (() => {
         const dbMsgs = await BuddySupabase.fetchMessages(conv.id);
         const clearedTime = localStorage.getItem('buddy_cleared_' + conv.id + '_' + currentUser.id);
         const clearedTs = clearedTime ? parseInt(clearedTime, 10) : 0;
-        const cutoff24h = Date.now() - 24 * 60 * 60 * 1000;
-        const effectiveCutoff = Math.max(clearedTs, cutoff24h);
+        const cutoff48h = Date.now() - 48 * 60 * 60 * 1000;
+        const effectiveCutoff = Math.max(clearedTs, cutoff48h);
 
         conv.messages = (dbMsgs || [])
           .filter(m => {
@@ -1064,20 +1064,21 @@ const ChatManager = (() => {
     if (!area) return;
     area.innerHTML = '';
 
-    // 24-Hour Auto-Expire: Filter out messages older than 24 hours (except AI welcome)
+    // 48-Hour Auto-Expire: Filter out individual messages older than 48 hours (except AI welcome)
     if (!conv.isAI && conv.messages) {
-      const cutoff24h = Date.now() - 24 * 60 * 60 * 1000;
+      const cutoff48h = Date.now() - 48 * 60 * 60 * 1000;
       conv.messages = conv.messages.filter(m => {
         let t = 0;
         if (m.created_at) t = new Date(m.created_at).getTime();
         else if (m.timestamp) t = new Date(m.timestamp).getTime();
+        else if (m.ts) t = Number(m.ts) || 0;
         else if (m.id && typeof m.id === 'string' && m.id.startsWith('msg_')) {
           const parts = m.id.split('_');
           t = parseInt(parts[1], 10) || Date.now();
         } else {
           t = Date.now();
         }
-        return !isNaN(t) && t >= cutoff24h;
+        return !isNaN(t) && t >= cutoff48h;
       });
     }
 
