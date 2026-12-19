@@ -843,9 +843,9 @@ async function checkSupabaseHealth() {
       logSystemError('SUPABASE_HTTP_ERROR', `Supabase profiles check returned HTTP ${res.status}`);
     }
 
-    // Check if buddy_system_backups table exists
+    // Check if buddy_app_backups table exists
     try {
-      const tableRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/buddy_system_backups?select=id&limit=1`, {
+      const tableRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/buddy_app_backups?select=id&limit=1`, {
         method: 'GET',
         headers: {
           'apikey': SUPABASE_CONFIG.anonKey,
@@ -1187,7 +1187,7 @@ function handleRequest(req, res) {
     }));
   }
 
-  // GET /api/system/backups
+  // GET /api/system/backups (Local + Supabase buddy_app_backups)
   if (reqPath === '/api/system/backups') {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -1195,12 +1195,41 @@ function handleRequest(req, res) {
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
 
     const backups = listSystemBackups();
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({
-      success: true,
-      backups,
-      supabase_table_active: supabaseHealth.tableExists
-    }));
+    (async () => {
+      try {
+        const sbRes = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/buddy_app_backups?select=backup_id,backup_type,app_version,summary,created_at&order=created_at.desc&limit=50`, {
+          headers: { 'apikey': SUPABASE_CONFIG.anonKey, 'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}` },
+          signal: AbortSignal.timeout(4000)
+        });
+        if (sbRes.ok) {
+          const rows = await sbRes.json();
+          if (Array.isArray(rows)) {
+            rows.forEach(r => {
+              if (!backups.some(b => b.id === r.backup_id)) {
+                backups.push({
+                  id: r.backup_id,
+                  filename: `${r.backup_id}.json`,
+                  backup_type: r.backup_type || 'cloud_backup',
+                  app_version: r.app_version || APP_VERSION,
+                  created_at: r.created_at,
+                  size_bytes: r.summary?.size_bytes || 0,
+                  summary: r.summary || {},
+                  cloud_only: true
+                });
+              }
+            });
+            backups.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+          }
+        }
+      } catch (e) { }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        success: true,
+        backups,
+        supabase_table_active: supabaseHealth.tableExists
+      }));
+    })();
+    return;
   }
 
   // POST /api/system/backups/create
@@ -1273,79 +1302,42 @@ function handleRequest(req, res) {
     return;
   }
 
-  // POST /api/system/backups/delete (Deletes from local disk AND Supabase Cloud)
+  // POST /api/system/backups/delete (Blocked by Permanent Backup Policy)
   if (reqPath === '/api/system/backups/delete') {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    res.writeHead(403, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({
+      success: false,
+      error: 'Permanent backup policy: backups cannot be deleted.'
+    }));
+  }
 
-    getRequestBody(req, async (err, body) => {
+  // POST /api/system/client-error (Receives live user-side JS/API errors for Monitoring Dashboard)
+  if (reqPath === '/api/system/client-error') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+
+    getRequestBody(req, (err, body) => {
       try {
-        const deleteAll = Boolean(body && body.all === true);
-        const fileId = body && body.id ? String(body.id) : '';
-        if (!deleteAll && !fileId) {
+        if (!body || !body.message) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
-          return res.end(JSON.stringify({ success: false, error: 'Missing backup id' }));
+          return res.end(JSON.stringify({ success: false, error: 'Missing error message' }));
         }
-
-        let deletedLocal = 0;
-        let targetCreatedAts = [];
-
-        if (deleteAll) {
-          if (fs.existsSync(BACKUPS_DIR)) {
-            const files = fs.readdirSync(BACKUPS_DIR).filter(f => f.startsWith('backup-') && f.endsWith('.json'));
-            for (const f of files) {
-              try {
-                fs.unlinkSync(path.join(BACKUPS_DIR, f));
-                deletedLocal++;
-              } catch (e) { }
-            }
-          }
-          // Also clear from Supabase buddy_system_backups
-          try {
-            await fetch(`${SUPABASE_CONFIG.url}/rest/v1/buddy_system_backups?id=not.is.null`, {
-              method: 'DELETE',
-              headers: {
-                'apikey': SUPABASE_CONFIG.anonKey,
-                'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
-              },
-              signal: AbortSignal.timeout(8000)
-            });
-          } catch (e) { }
-        } else {
-          const cleanId = path.basename(fileId.endsWith('.json') ? fileId : `${fileId}.json`);
-          const fullPath = path.join(BACKUPS_DIR, cleanId);
-          if (fs.existsSync(fullPath)) {
-            try {
-              const raw = fs.readFileSync(fullPath, 'utf8');
-              const parsed = JSON.parse(raw);
-              if (parsed && parsed.created_at) targetCreatedAts.push(parsed.created_at);
-            } catch (e) { }
-            fs.unlinkSync(fullPath);
-            deletedLocal++;
-          }
-          // Delete matching snapshot from Supabase Cloud too
-          for (const ts of targetCreatedAts) {
-            try {
-              await fetch(`${SUPABASE_CONFIG.url}/rest/v1/buddy_system_backups?created_at=eq.${encodeURIComponent(ts)}`, {
-                method: 'DELETE',
-                headers: {
-                  'apikey': SUPABASE_CONFIG.anonKey,
-                  'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
-                },
-                signal: AbortSignal.timeout(8000)
-              });
-            } catch (e) { }
-          }
-        }
-
+        const errType = String(body.type || 'USER_CLIENT_ERROR').slice(0, 40);
+        const who = body.user ? `@${String(body.user).replace(/^@/, '')}` : 'guest';
+        const dev = body.device ? ` [${String(body.device).slice(0, 40)}]` : '';
+        const msg = `${who}${dev}: ${String(body.message).slice(0, 300)}`;
+        const entry = logSystemError(errType, msg, body.details || null);
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ success: true, deletedLocal }));
-      } catch (delErr) {
-        logSystemError('BACKUP_DELETE_ERROR', delErr.message);
+        return res.end(JSON.stringify({ success: true, id: entry.id }));
+      } catch (e) {
         res.writeHead(500, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ success: false, error: delErr.message }));
+        return res.end(JSON.stringify({ success: false, error: e.message }));
       }
     });
     return;
