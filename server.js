@@ -1113,7 +1113,7 @@ function scheduleAutoBackup(reason, clientSnapshot) {
 // Keep Auto-Backup ON: periodic backup every 6 hours (excluding Vercel cold boots)
 if (!process.env.VERCEL) {
   setInterval(() => {
-    createSystemBackup('scheduled_auto_backup').catch(() => {});
+    createSystemBackup('scheduled_auto_backup').catch(() => { });
   }, 6 * 60 * 60 * 1000);
 }
 
@@ -1753,7 +1753,7 @@ function handleRequest(req, res) {
                   target_data: targetClean
                 }),
                 signal: AbortSignal.timeout(4000)
-              }).catch(() => {});
+              }).catch(() => { });
             }
           }
         } catch (e) { }
