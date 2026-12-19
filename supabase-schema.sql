@@ -483,7 +483,19 @@ create policy "Allow insert buddy_app_backups" on public.buddy_app_backups for i
 drop policy if exists "Allow update buddy_app_backups" on public.buddy_app_backups;
 create policy "Allow update buddy_app_backups" on public.buddy_app_backups for update using (true);
 drop policy if exists "Allow delete buddy_app_backups" on public.buddy_app_backups;
-create policy "Allow delete buddy_app_backups" on public.buddy_app_backups for delete using (true);
+revoke delete on public.buddy_app_backups from anon, authenticated;
+
+create or replace function public.prevent_buddy_app_backup_delete()
+returns trigger as $$
+begin
+  raise exception 'Permanent backup policy: buddy_app_backups rows cannot be deleted';
+end;
+$$ language plpgsql;
+
+drop trigger if exists trg_prevent_buddy_app_backup_delete on public.buddy_app_backups;
+create trigger trg_prevent_buddy_app_backup_delete
+  before delete on public.buddy_app_backups
+  for each row execute function public.prevent_buddy_app_backup_delete();
 
 
 
